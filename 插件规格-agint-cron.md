@@ -1,58 +1,79 @@
 # agint-cron
 
-> 定时任务：5 字段 cron 解析 + 默认任务集 + 手动触发。
+智进 (agint) 的 Cron 调度器插件。在 DSH 上提供一个 5 字段 cron 调度 host Service（`agint.cron`），基于 `cordis-plugin-timer` 的 60 秒 tick，到点触发已注册的 job 并做每 job 的互斥（per-job mutex，防重叠）。
 
-## 职责
+## 能力
 
-- 提供 `agint.cron` host Service
-- 提供 `cron_*` model 工具（list / run / create / remove / enable / disable）
-- 依赖 `@deepseek-ai/cordis-plugin-timer` 的 tick 源
-- 自带 5 字段 cron 表达式解析（`* / , - / step`）
+### 提供的 Service：`agint.cron`
 
-## 内置任务（默认 seed）
+| 方法 | 说明 |
+|---|---|
+| `list()` | 列出全部 job 的 schedule / lastRunAt / nextRunAt / 状态 |
+| `runNow(id)` | 手动立即触发某个 job（返回结果或错误） |
+| `health()` | 报告健康：逾期 job、错过的窗口、last-run 时间戳 |
 
-| job | 表达式（UTC+8） | 触发 |
+### 注册的工具（preset 平面）
+
+| 工具 | 说明 |
+|---|---|
+| `cron_list` | 列出所有 job 的调度、上次/下次运行、健康 |
+| `cron_run_now` | 按 id 手动触发某 job（测试/补跑） |
+| `cron_health` | 报告 cron 健康（逾期/错过窗口） |
+
+### 默认注册的 job
+
+| job id | 调度 | 说明 |
 |---|---|---|
-| `metrics-collect` | `17 0 * * *`（每日 00:17） | agint.metrics 采集快照 |
-| `evolve-review` | `0 18 * * 0`（周日 18:00） | agint.evolve 写周复盘 |
-| `night-dream` | `0 19 * * *`（每日 03:00，时区偏移） | agint.dream sweep |
-| `wiki-lint` | `0 3 * * 0`（周日 03:00） | agint.wiki.lint + 写指标 |
-| `memory-decay` | `0 4 * * 0`（周日 04:00） | agint.memory.forget_scan dry-run |
-| `quality-eval-weekly` | `30 4 * * 0`（周日 04:30） | agint.qualityEvaluator 批量评估所有 AGINT Skills + Plugins（v0.2 起） |
+| `memory-decay` | `30 2 * * 1` | L1–L4 衰减扫描 + 应用降级/清除（weekly） |
+| `wiki-lint` | `0 3 * * 0` | 断链/矛盾/孤岛三项检查（weekly） |
+| `metrics-collect` | `0 4 * * *` | 采集 memory/wiki/cron/rules 健康指标（daily） |
+| `evolve-review` | `45 3 * * 0` | 采集数据快照 → 自动发现 → 写周复盘（weekly） |
+| `night-dream` | `0 3 * * *` | 读会话日志 → 提取候选 → 评分 → 提升进记忆（daily） |
+| `tool-stats-backfill` | `30 4 * * *` | 用 session log 给工具统计反向补 latencyMs（daily） |
+| `prompt-static-check` | `45 4 * * *` | 扫 prompt manifest+template 静态检查（daily） |
 
-**AGENTS.md 红线**：改这些时间前必须 audit + 让老板确认。
+### 存储域：`agint_cron`
 
-## 进化健康度联动（v0.2 起）
+每个 job 的 `lastRunAt` / `lastResult` / `lastError` 持久化到独立的 `agint_cron` storage domain（`cron_state` 表）。这样 host 进程重启后再跑 `cron_list`，能**恢复真实的 last-run 时间戳**，而不是显示 `never`。存储域打开失败时自动降级为内存-only（不阻塞调度，与旧行为一致）。
 
-`agint-cron` 在每次 `quality-eval-weekly` 触发后调用 `agint.metrics` 写：
-- `quality.evaluatedCount`：本周评估任务数
-- `quality.harm`：综合 HARM 趋势（HARM 公式见 `docs/evolution-framework.md` 第三章）
+## 加载
 
-`agint-evolve` 周复盘时读这些指标，写入护栏报告（详见 `ROADMAP.md` 节奏章节）。
+host 插件通过 dsh 的 user-patch 层挂载：
 
-**自动部署上限**：每周自动部署 ≤ 3 次（进化健康度护栏之一），超限必须人工审核。
-
-## 模型接口
-
-- `cron_list` 看全部
-- `cron_run_now(id)` 手动跑一次（仅模型可见，user 触发）
-- `cron_add / cron_remove / cron_set_enabled` 增删改
-
-## 与其他插件的关系
-
-- **`agint.metrics / dream / evolve / wiki / memory / qualityEvaluator`**：都是被 cron 调度的下游
-- **`agint.toolStats`**：cron 自身调用也进工具统计
-
-## 测试
-
-`test/cron.test.js`：5 字段解析 + 时区换算 + enable/disable。
-
-## 文件
-
+```yaml
+# profile-patches/web/cordis.patch.yml
+- insert:
+    - id: agint-cron
+      name: ./plugins/agint-cron/lib/index.js
 ```
-lib/index.js   Cordis apply()：timer + job registry
-lib/cron.js    5 字段表达式解析（pure）
-lib/jobs.js    内置 job 注册
-lib/tools.js   cron_* model 工具
-test/cron.test.js
+
+preset 侧工具（可选）：
+
+```yaml
+# preset agent.yml
+- id: agint-cron-tools
+  name: ../../plugins/agint-cron/lib/tools.js
 ```
+
+## 使用示例
+
+查看当前调度与健康：
+
+```sh
+cron_list
+```
+
+手动补跑某个 job：
+
+```sh
+cron_run_now --id wiki-lint
+```
+
+## 依赖与约束
+
+- **inject**：`timer`（cordis-plugin-timer）、`storageDomain`（dsh-storage-domain）
+- **生命周期**：60s `setInterval` 通过 `ctx.effect` 注册 disposer；无事件监听
+- **权限**：读 `DSH_HOME`、读 `plugins/`；无网络；不 spawn 子进程
+- **挂载顺序**：mountOrder 20
+
+完整准入规范见 [`docs/plugins/PLUGIN-SPEC.md`](../docs/plugins/PLUGIN-SPEC.md)。
