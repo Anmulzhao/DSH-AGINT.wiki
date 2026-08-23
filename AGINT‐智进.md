@@ -1,4 +1,4 @@
-# AGINT
+# AGINT-智进
 
 > 基于 DeepSeek Harness (dsh) 的**自进化智能体框架**。
 
