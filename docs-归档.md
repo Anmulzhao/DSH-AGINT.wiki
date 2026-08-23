@@ -5,7 +5,7 @@
 ## 插件规范与契约
 
 - [插件规范 PLUGIN-SPEC](./插件规范-PLUGIN-SPEC)
-- [agint-cron](./插件规格-agint-cron)
+- [agint-cron](./插件规格-agint-cron)（[变更日志](./插件规格-agint-cron-变更日志)）
 - [agint-dream](./插件规格-agint-dream)
 - [agint-evolution-memory](./插件规格-agint-evolution-memory)
 - [agint-evolve](./插件规格-agint-evolve)
