@@ -6,6 +6,8 @@ AGINT = **AGI INTelligence**。把 dsh 当作 runtime，在它之上构建一套
 
 **仓库**：GitHub [Anmulzhao/DSH-AGINT](https://github.com/Anmulzhao/DSH-AGINT) ｜ 文档站位于本 Wiki。
 
+**当前状态**：**v0.6.1 / Sprint 8 已发**（变异构造器 `agint-mutator` 收口，6 commit / +3353 行）。[路线图](./路线图) ｜ [复盘-Sprint8](./复盘-Sprint8) ｜ [插件规格 agint-mutator](./插件规格-agint-mutator)
+
 > 🧭 **为什么公开这些？** 这个 Wiki 不只是「文档站」。AGINT 的进化，不在于只公开**结论**，而在于公开**我们怎么走到的**——研究过程、设计取舍、复盘教训。把研究过程摊开，让它能被外部审视、被质疑、被迭代，**这本身就是一种自进化**：持续接受外部反馈，持续改进自身。所以这里既收录框架本体，也收录研究文档与复盘档案。
 
 ---
@@ -35,7 +37,7 @@ AGINT = **AGI INTelligence**。把 dsh 当作 runtime，在它之上构建一套
 | **进化记忆层**（区别于任务记忆，D-QAF 自动落点） | [自进化宪法 D-QAF 与 HARM](./自进化宪法-D-QAF与HARM) |
 | **运行时架构**（preset / plugin / patch / data 四层） | [架构](./架构) |
 | **与 dsh 的关系**（不 fork、user-patch + agent-preset 注入） | [与 dsh 的关系](./与dsh的关系) |
-| **插件目录**（13 个 Cordis 插件） | [插件目录](./插件目录) |
+| **插件目录**（15 个 Cordis 插件） | [插件目录](./插件目录) |
 | **概念区分**（skill vs plugin、preset 对比、挂载通道、profiles） | [概念区分](./概念区分) |
 
 ## 文档地图
@@ -71,7 +73,7 @@ AGINT/
 ├── PHILOSOPHY.md           设计哲学
 ├── ROADMAP.md              进化路线
 ├── presets/                dsh agent-presets（agint / agint-blockchain / agint-investor）
-├── plugins/                13 个 Cordis 插件
+├── plugins/                15 个 Cordis 插件
 ├── profile-patches/        dsh user-patch 层
 ├── docs/                   正式设计文档 / 架构 / 插件契约
 ├── eval/                   评估集（19 个场景 / e2e）
