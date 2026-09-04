@@ -63,7 +63,7 @@
 
 **Sprint 8 / v0.6.1 收口周复盘**：6 子任务全 PASS + 19/19 eval + 94/94 单测 + L0-frozen 0 命中（lib/test/eval）+ 行数三连超但放行条件明确（Sprint 9 inline 收敛重构）。`v0.6.1` tag 待老板拍板打——当前 origin 仅 `v0.6.0`。
 
-**Sprint 9 解锁前置**（写进路线图）：mutator 4 Service（propose / validate / commit / rollback）当前**接口已注册但实现仍抛 `not implemented`**（设计稿 §接续提示）——Sprint 9 必须先把 4 Service 全部实装，再谈来源层扩展，否则 eval 场景跑不通真实路径。
+**Sprint 9 解锁前置**（已于 Sprint 8 收口完成）：mutator 4 Service（propose / validate / commit / rollback）实现已实装，参见 commit `626b26b` (#4) + `cdb442a` (#5) + `b8a7fb3` (#6)。Sprint 9 直接消费，无需接力。11 个 smoke 用例 + 83 个单测 + 19 个 eval 场景 + plugin-check 8 维 + L0-frozen 0 命中（实测 2026-08-26，本 subagent 验证）。
 
 **关键偏离设计稿汇总**（CHANGELOG 已知瑕疵段）：
 - #4 偏离 5 处：targetPlugin 双轨契约 / preimageHash 语义改 file content hash / commitEntrySchema.id 补齐 / validate 失败返回 ok:false 不抛错 / 多 Codex session 文件覆盖
