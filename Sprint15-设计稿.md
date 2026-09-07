@@ -1,6 +1,7 @@
 # Sprint 15 设计稿 — 评估层：把质量评估接上 D-QAF
 
-> **状态**：设计稿 v0.2，老板已拍板（2026-09-08）+ **T1–T8 开发已收口（2026-09-08，commit 见主仓库）**；测试 187/187 PASS（含 T8 核心验收）；仅仓库发版，未挂载 prod
+> **状态**：设计稿 v0.2，老板已拍板（2026-09-08）+ **P0-1 评估层 T1–T8 已收口（2026-09-08，commit 见主仓库）**；测试 187/187 PASS（含 T8 核心验收）；仅仓库发版，未挂载 prod
+> **P0-2 阶段 2 智能策展（本设计稿范围之外，P0-2 设计稿 §12.2）已收口（2026-09-08）**：T1 dedup 三维度重叠 + T2 quality 质量趋势 + T3 质量加速规则 1–3 + quality_declining 状态 + T4 schemaVersion 2 增 overlap_candidates 表 + T5 三工具 + T6 三事件 + T7 跨域 evolution 读取（phase3-provisional，HARM 缺失降级）+ T8 报告增强；curator 100/100 PASS，plugin-check 9 维全过；详见 curator CHANGELOG v0.2.0
 > **版本目标**：v0.7.3
 > **时间窗**：2026-09-22 ~ 10-05（与 P7 `agint-transfer`、P1-1 记忆 Provider 阶段 1 并行）
 > **范围**：P0-1 阶段 2「评估层」+ P0-2 阶段 2「智能策展」中的质量评估部分
