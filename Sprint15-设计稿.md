@@ -1,6 +1,6 @@
 # Sprint 15 设计稿 — 评估层：把质量评估接上 D-QAF
 
-> **状态**：设计稿 v0.2，老板已拍板（2026-09-08）+ **P0-1 评估层 T1–T8 已收口（2026-09-08，commit 见主仓库）**；测试 187/187 PASS（含 T8 核心验收）；仅仓库发版，未挂载 prod
+> **状态**：设计稿 v0.2，老板已拍板（2026-09-08）+ **P0-1 评估层 T1–T8 已收口（2026-09-08，commit 见主仓库）**；测试 187/187 PASS（含 T8 核心验收）；P0-1 评估层 v0.2.0 已于 2026-09-08 挂载 prod（skill-autocreate 0.2.0 + quality-static 0.8.0，storage schemaVersion 1 不变无迁移；quality-static 新 4 族默认禁用安全；挂载验证通过：autocreate_stats sprint=15-eval-layer 服务在位、candidates 0 属数据积累不足非挂载问题；D-QAF 完整链路待 task-pattern ≥3 次出候选后触发）
 > **P0-2 阶段 2 智能策展（本设计稿范围之外，P0-2 设计稿 §12.2）已收口（2026-09-08）**：T1 dedup 三维度重叠 + T2 quality 质量趋势 + T3 质量加速规则 1–3 + quality_declining 状态 + T4 schemaVersion 2 增 overlap_candidates 表 + T5 三工具 + T6 三事件 + T7 跨域 evolution 读取（phase3-provisional，HARM 缺失降级）+ T8 报告增强；curator 100/100 PASS，plugin-check 9 维全过；详见 curator CHANGELOG v0.2.0
 > **P0-2 v0.2.0 已挂载 prod（2026-09-08）**：schemaVersion 1→2 手动迁移（unit.version 改写，旧数据向后兼容已核实），运行时副本同步 + 主 cordis.patch.yml 注释更新；保守档 `auto_curation_enabled: false`（cron 全流程 dry-run 不落盘）；挂载验证通过（dsh web 重启后 `curator_dry_run` 2026-W37 干净 + `curator_list_overlaps` 空；服务端到端 OK）；观察期：周日 02:00 weekly job dry-run，两周后老板决定是否放行
 > **版本目标**：v0.7.3
