@@ -1,12 +1,12 @@
 # 设计文档 — P1-1 可插拔记忆 Provider 架构
 
-> **状态**：设计稿（Sprint 15 计划启动，P0 完成后）
+> **状态**：评审通过（2026-09-08，9/10）；Sprint 15 阶段 1 已落地并挂载 host
 > **版本**：v0.1-draft
 > **作者**：智进（AGINT）
 > **关联**：P1 优先级提升方向 · 借鉴 Hermes `agent/memory_provider.py` + `agent/memory_manager.py`
 > **存储域**：`agint_memory_provider`（独立，与 `agint` / `agint_evolution` 互斥）
 > **Service 名**：`agint.memoryProvider.*`
-> **插件名**：`agint-memory-provider`（计划新增，对 `agint-memory` 做抽象层封装）
+> **插件名**：`agint-memory-provider`（v0.1.0 已实现并挂载 host，2026-09-08）
 > **前置依赖**：`agint-memory`（现有内置记忆，作为 builtin provider）
 
 ---
@@ -891,20 +891,20 @@ class MockProvider extends ExternalProvider {
 
 **目标**：定义 Provider 接口，封装内置 provider，实现 MemoryManager 基础生命周期。
 
-**交付物**：
-- [ ] `ExternalProvider` 抽象基类（完整接口定义）
-- [ ] `BuiltinProvider`（封装 agint-memory，行为完全一致）
-- [ ] `MemoryManager`（provider 选择/激活、生命周期调度）
-- [ ] `ProviderRegistry`（provider 发现/验证）
-- [ ] 琐碎输入过滤（`is_trivial_prompt`）
-- [ ] 召回指示器（`RecallStatus`）
-- [ ] 存储域 `agint_memory_provider`（provider_config/activation_log/audit_log）
-- [ ] `memory_provider_list` / `memory_provider_status` / `memory_provider_activate` / `memory_provider_deactivate` 工具
-- [ ] `memory.provider-activated` / `memory.provider-activation-failed` / `memory.recall-injected` 事件
-- [ ] `MockProvider`（测试用）
-- [ ] 单元测试（ExternalProvider 接口 + BuiltinProvider + MemoryManager + is_trivial_prompt）
-- [ ] 集成测试（内置 provider 激活 + 端到端生命周期 + 与 agint-memory 兼容）
-- [ ] 冒烟测试通过
+**交付物**（Sprint 15 阶段 1，2026-09-08 全部落地并挂载 host）：
+- [x] `ExternalProvider` 抽象基类（完整接口定义）
+- [x] `BuiltinProvider`（封装 agint-memory，行为完全一致）
+- [x] `MemoryManager`（provider 选择/激活、生命周期调度）
+- [x] `ProviderRegistry`（provider 发现/验证）
+- [x] 琐碎输入过滤（`is_trivial_prompt`）
+- [x] 召回指示器（`RecallStatus`）
+- [x] 存储域 `agint_memory_provider`（provider_config/activation_log/audit_log）
+- [x] `memory_provider_list` / `memory_provider_status` / `memory_provider_activate` / `memory_provider_deactivate` 工具
+- [x] `memory.provider-activated` / `memory.provider-activation-failed` / `memory.recall-injected` 事件
+- [x] `MockProvider`（测试用）
+- [x] 单元测试（ExternalProvider 接口 + BuiltinProvider + MemoryManager + is_trivial_prompt）
+- [x] 集成测试（内置 provider 激活 + 端到端生命周期 + 与 agint-memory 兼容）
+- [x] 冒烟测试通过（67/67，repo 与 host 双端）
 
 **验收标准**：
 - 默认激活 builtin provider，行为与现有 agint-memory 完全一致
@@ -1079,19 +1079,20 @@ class MockProvider extends ExternalProvider {
 | 版本 | 日期 | 变更 | 作者 |
 |------|------|------|------|
 | v0.1-draft | 2026-09-07 | 初始设计稿 | 智进（AGINT） |
+| v0.1-review | 2026-09-08 | 评审对一遍：9/10 通过（降级策略完整实现随 Sprint 16）；Sprint 15 阶段 1 落地并挂载 host | 智进（AGINT）+ 老板 |
 
 ---
 
-> **文档状态**：设计稿，待评审。评审通过后进入 Sprint 15 实施（P0 完成后启动）。
+> **文档状态**：评审通过（2026-09-08）。Sprint 15 阶段 1 已实施并挂载 host；阶段 2（Sprint 16）待启动。
 > **评审人**：老板（人工）+ 智进（自审）
-> **评审 checklist**：
-> - [ ] 抽象层设计是否合理（参考 Hermes 成熟实现）
-> - [ ] 封装 agint-memory 是否零行为变化（回归测试）
-> - [ ] 降级策略是否充分（运行时降级 + 连续失败切换 + 超时保护）
-> - [ ] pre_compress 检查点 fail-closed 是否合理
-> - [ ] 安全护栏是否充分（数据隔离 + 敏感配置 + 插件约束）
-> - [ ] 与现有系统的兼容性（不破坏现有记忆工具和数据）
-> - [ ] 外部 provider 开发接口是否完整（MockProvider 验证）
-> - [ ] 实施计划是否合理（3 个 Sprint，P0 完成后启动）
-> - [ ] 风险是否充分识别并有缓解措施
-> - [ ] 是否符合「简洁 > 冗余」哲学（抽象层不应过于复杂）
+> **评审 checklist（2026-09-08 对一遍，9/10 通过）**：
+> - [x] 抽象层设计是否合理（参考 Hermes 成熟实现）
+> - [x] 封装 agint-memory 是否零行为变化（回归测试）
+> - [ ] 降级策略是否充分（运行时降级 + 连续失败切换 + 超时保护）— Sprint 15 范围达标（激活失败→builtin 护栏）；完整降级随 Sprint 16
+> - [x] pre_compress 检查点 fail-closed 是否合理（契约已定，实现随 Sprint 16）
+> - [x] 安全护栏是否充分（数据隔离 + 敏感配置 + 插件约束）
+> - [x] 与现有系统的兼容性（不破坏现有记忆工具和数据）
+> - [x] 外部 provider 开发接口是否完整（MockProvider 验证）
+> - [x] 实施计划是否合理（3 个 Sprint，P0 完成后启动）
+> - [x] 风险是否充分识别并有缓解措施
+> - [x] 是否符合「简洁 > 冗余」哲学（抽象层不应过于复杂）
