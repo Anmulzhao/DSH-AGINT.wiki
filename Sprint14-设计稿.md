@@ -1,6 +1,6 @@
 # Sprint 14 设计稿 — 自主课程 + 基础策展
 
-> **状态**：设计稿 v0.1，待决策
+> **状态**：v0.2，Sprint 14 决策已拍板（2026-09-08），Part A 已收口
 > **时间窗**：2026-09-08 ~ 09-21（明天开工）
 > **范围**：P7 `agint-curriculum` 自主课程生成器 + P7.5 `agint-curator` 基础策展（P0-2 阶段 1）
 > **上游**：`路线图.md`（Sprint 14 / P7.5 时间线）、`设计-P0-2-技能策展人机制.md` §12.1、`Sprint13设计稿.md`（D3/A11/R4）、`自进化宪法-D-QAF与HARM.md`
@@ -352,6 +352,18 @@ agint.curriculum.difficulty({ domain })                // 单域难度详情
 | **Q5** | 判定外部化导致部分域「无法自动判定」，接受这些域不出挑战吗？ | A. 接受（诚实留白）<br>B. 允许 LLM 自评兜底 | A | 开工前 |
 
 > Q5 是本设计里最需要老板拍板的一条。选 A 意味着某些能力域（比如"推理质量"）在 Sprint 14 内**没有挑战可练**，能力图谱会长期保持 UNCERTAIN——这是诚实的代价。选 B 会拿到更多数据，但引入 §4.4 说的刷分风险。我的建议是 A。
+
+### 7.3 老板拍板（2026-09-08，开工日）
+
+| # | 问题 | 拍板结论 | 落地情况 |
+|---|---|---|---|
+| **Q1** | 容量不够时保 curator 还是 curriculum？ | **A. 保 curator**，curriculum 降配/延后 | Part A 优先实施，已完成（commit `67d924f`） |
+| **Q2** | tool-stats 是否支持 `source` 字段？ | **不支持** → 采用 sessionId 前缀方案（D1） | 已确认并落地（README §D3） |
+| **Q3** | 挑战执行 sessionId 前缀方案是否接受？ | **接受** | 已落地（D1/D2/D3 过滤 + D4 三副本一致性测试） |
+| **Q4** | 新技能保护期 14 天还是 30 天？ | **14 天** | curator 默认 `new_skill_protection_days: 14` |
+| **Q5** | 无法自动判定的域不出挑战？ | **A. 接受（诚实留白）** | curriculum 实现时执行（C1–C3 硬约束） |
+
+**执行结果**：Sprint 14 Part A（`agint-curator` v0.1.0）于 2026-09-07 收口——55 tests PASS + plugin-check 9 维全过 + host 已挂载（TS 20260907-233157，首挂保守 `auto_curation_enabled: false`）；配套 `agint-skill-autocreate` 0.1.0 → 0.1.1（D2 过滤）。Part B（`agint-curriculum`）按 §5.2 B-1~B-10 推进。
 
 ---
 
