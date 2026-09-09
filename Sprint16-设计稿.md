@@ -1,6 +1,6 @@
 # Sprint 16 设计稿 — 发布层：从候选到挂载的最后一公里
 
-> 状态：已拍板（§12，2026-09-09 老板拍板 3 项：预算 3/周 + 首 4 周人工确认 + 观察窗按设计），可开工
+> 状态：已拍板并实装（§12；拍板 2 于 2026-09-09 19:11 改口为「全自动发布 + 事后日报」，v0.3.1 当天落地），可开工
 > 前置：Sprint 15 评估层已收口（v0.2.1，[4][5] 补链完成）；主 driver 123/0/0 为新回归门禁
 > 日期：2026-09-09 起草
 
@@ -239,9 +239,12 @@ skills_root: '<preset>/skills',        // 默认 agint preset skills 目录，�
 | # | 问题 | 决策 |
 |---|---|---|
 | 1 | 周预算默认值 | **3/周**（按主设计稿默认） |
-| 2 | 首 4 周是否 require_human_approval | **开**：Phase 3 通过后停在 `HUMAN_WAIT`（复用 BUDGET_WAIT 队列语义，人工 `autocreate_release` 点头发），4 周后视情况放开为全自动 |
+| 2 | 首 4 周是否 require_human_approval | ~~开~~ → **2026-09-09 19:11 改口：不接入中间环节，全自动发布 + 事后日报**（见下） |
 | 3 | 观察窗参数 | **按此**：14 天窗口 + ≥5 次调用判 STABLE |
 
 实施含义：
 - 状态机增加一个过渡语义：`QUEUED_FOR_RELEASE` 在 require_human_approval=true 时**不自动发布**，等 `autocreate_release` 人工触发（人工触发绕预算不绕 policy 门，§3.1 不变）。
-- `require_human_approval_until` 配置项：ISO 日期，默认 = 拍板日 + 28 天（2026-10-07），到期自动转全自动；`autocreate_config` 可随时改。
+- ~~`require_human_approval_until` 配置项：ISO 日期，默认 = 拍板日 + 28 天（2026-10-07），到期自动转全自动~~
+- **【2026-09-09 19:11 改口，当天实装 v0.3.1】**拍板 2 撤销：`require_human_approval_until` 默认 **null**，门 2 默认关闭——候选过 policy 门（fail-closed）+ 周预算即**自动挂载**，不等人工点头。汇报改走事后渠道：外部（WorkBuddy）**每日 09:00 自动读 releases/audit 表发日报**（发布/回滚/观察期/预算消耗/排队情况），老板只看汇报不碰中间环节。
+- 逃生通道保留：运行时把 `require_human_approval_until` 设为未来时间（或 `require_human_approval=true`）即可重开窗，代码无需改。
+- 风险面变化：原「预算内发布垃圾技能」的缓解层少了人工确认一道，剩 policy 门 + 观察期 + 回滚归档（可逆）+ 周预算兜底——§11 风险表相应降级缓解描述。
