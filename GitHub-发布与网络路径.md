@@ -88,3 +88,58 @@ PY
 - 排障/过程文档（**含本文件**）不进 GitHub —— 沉淀到本地 wiki 和 memory
 - 公开仓库只放框架本体：docs / install / plugins / presets / profile-patches + 顶层说明文件
 - `*.bundle` 已 gitignore
+
+---
+
+## 2026-09-12 增补：Linux 容器场景直连 SSH 路径
+
+**适用前提**：智进实际跑在 Linux 容器（`Linux gszx 6.18.15`，`/bin/bash`，原生 `git 2.39.5`），
+不是文档前面假设的 Windows + 沙箱 PowerShell。
+
+### 与旧路径的差异
+
+| 维度 | Windows + 沙箱 PowerShell（`github-push` 技能默认） | Linux 容器（本会话实测） |
+|---|---|---|
+| msys signal pipe 坑 | ❌ 必崩（`Win32 error 5`） | ✅ 不存在（无 msys fork） |
+| `git push` 直连 | ❌ 必绕路（5 步 `.NET + ssh.exe`） | ✅ **直接可用** |
+| `git fetch` 直连 | ✅ 可用 | ✅ 可用 |
+| 代理 7890 | ✅ 宿主可达 | ❌ 容器内 `127.0.0.1:7890` 不通（端口在宿主 Windows，不在容器） |
+| GitHub SSH :22 | ✅ 直连（不被墙） | ✅ **直连通畅**（`Hi Anmulzhao!` 已认证） |
+| API 直连 | ❌ RST | ✅ **HTTP 200**（容器自己有公网出口或默认代理） |
+
+### 容器内直接 push 的标准流程（2026-09-12 实测可执行）
+
+```bash
+# 0. 确认 SSH key 已配置（无需 ssh-agent，ssh 会自动找 ~/.ssh/id_ed25519）
+ls -la ~/.ssh/id_ed25519{,.pub}
+
+# 1. 探测 SSH + API 连通性（任一失败就退回老路径走代理）
+ssh -T -o BatchMode=yes -o StrictHostKeyChecking=accept-new -p 22 git@github.com
+#   期望：Hi Anmulzhao! You've successfully authenticated, but GitHub does not provide shell access.
+curl -sS -o /dev/null -w "HTTP=%{http_code}\n" --connect-timeout 5 https://api.github.com/
+#   期望：HTTP=200
+
+# 2. 直接 push（无需任何代理/绕路）
+cd <repo>
+git push origin <branch>
+
+# 3. 验证（ahead 计数应为 0 0）
+git rev-list --left-right --count 'origin/<branch>...HEAD'
+```
+
+### 实测案例
+
+- **2026-09-12**：DSH-AGINT 源码仓库 `main` 分支推送 4 个提交
+  - 提交范围：`2f4c4a3..4185d4d`
+  - 对象数：28 / pack 大小：80 KB
+  - 流程：直接 `git push origin main`，一次过，无任何代理配置
+  - 验证：本地 `git rev-list --left-right --count origin/main...HEAD` 返回 `0 0`；
+    `git ls-remote origin HEAD` 返回 `4185d4d` 与本地一致
+
+### 决策原则
+
+1. **先跑探测两条命令**（SSH + API），都通就走 Linux 直连路径，**别照搬技能里的 .NET 5 步流程**
+2. SSH 不通但 API 通 → 走 HTTPS 代理 + 旧"标准 push 流程"章节
+3. 两条都不通 → 走老 ghelper 节点表（"挖新节点"自救）
+4. **不要无脑套 `github-push` 技能里的 5 步 .NET 流程**——那套是 Windows PowerShell 特定绕路，
+   在 Linux 容器里既不必要也不可执行（没有 PowerShell、没有 schannel）
