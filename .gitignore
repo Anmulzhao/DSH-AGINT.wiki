@@ -1,0 +1,4 @@
+# 本地备份 / 临时产物（不进 wiki）
+_orphan_backup/
+*.bak-*
+*.tmp-*
