@@ -6,11 +6,15 @@
 
 ## 我们用了 dsh 什么
 
-### 1. user-patch 层
+### 1. bundle 层（v0.8.2 起；此前是 user-patch 层）
 
-`profile-patches/web/cordis.patch.yml` 是一个标准的 dsh cordis patch —— 一组 `id-targeted` 配置覆盖 + `insert` 列表，被 dsh loader 在每个 bundle 之后应用。
+AGINT 整体就是一个 **dsh bundle**：仓库根 `package.json` 声明 `dsh.bundle.patch: ./cordis.patch.yml`，仓库根 `cordis.patch.yml` 是标准的 dsh cordis patch（一组 `id-targeted` 配置覆盖 + `insert` 列表），部署到 `$DSH_HOME/profiles/web/node_modules/@agint/host/`，由 profile 的 `dsh.profile.bundles` 列出。**不写 `dependencies` 也能挂**（已实测）。
 
-这是 AGINT **唯一**与 dsh 深度耦合的接入点。
+这是 AGINT 与 dsh 深度耦合的**主接入点**（另一处是下面的 preset 层）。
+
+> ⚠️ v0.8.2 之前是把 `profile-patches/web/cordis.patch.yml` 手抄进 **profile 级** patch，**完全绕过 dsh 插件体系**。现在 profile 级 patch **不能再写 AGINT 段** —— 0.1.7 起 profile 级优先级高于 bundle 层，两边都写 = 同一批 id 重复挂载（`install.sh` 有 fail-closed 残留检测兜底）。仓库里的 `profile-patches/web/` 是迁移前的历史副本，已不再被 `install.sh` 读取。
+
+> ⛔ **路径基准不对称（K83，真踩过）**：insert 行的 `name:` 锚**本 patch 文件所在目录**（所以包内 `./plugins/…` 一行不用改），而 **`config` 值恒字面量、一律按 profile 根解析** ⇒ `cordis:include` 的 `path` 仍须写 `../../.agent-presets/<id>/agent.cordis.yml`。写成 `./presets/…` 的症状是**新建会话整体失败**（`agent-preset/invalid: … (cordis:include): config file not found`）。
 
 ### 2. agent-preset 层
 
@@ -18,11 +22,15 @@
 
 我们引用了 dsh 官方工具名：`@deepseek-ai/dsh-tool-bash` / `fs` / `fs-search` / `jobs` / `goal` / `web` / `ask-user` / `todo` / `skill` / `cordis` / `subagent-*` / `ralph` 等。
 
-dsh 改名或弃用这些包名时，**AGINT 必须跟着改**。
+dsh 改名或弃用这些包名时，**AGINT 必须跟着改** —— `node bin/check-dsh-compat.mjs` 专查这一类悬挂/改名。历史真踩过：`dsh-workflow-worker-thread` 已 GA 为 `dsh-workflow-ptc`，旧包名会让**整张 preset 拒绝挂载**。
+
+⚠️ **0.1.7 起 dsh 不再扫 `.agent-presets/` 目录**（包名由复数 `dsh-agent-presets` 改为单数 `dsh-agent-preset`），preset 必须在 composition 里**显式声明**。AGINT 三条 preset 改用 `cordis:include` 复用原 `agent.cordis.yml`（保住定义里的相对路径与单一事实源）。
+
+⛔ 踩坑：entry 上的 `group: true` 意为「子插件行放在 config 数组里」，**不是** carrier 标记（carrier 身份来自插件类 `static [EntryGroup.key]`）；误写会让整条 preset 抛 `must hold a list of plugin rows`。
 
 ### 3. Cordis 协议
 
-9 个插件都是 Cordis Plugins，遵循：
+32 个插件都是 Cordis Plugins，遵循：
 - `apply(ctx)` 注入 Service
 - `inject: ['service-name']` 声明硬依赖
 - `ctx.effect()` / `ctx.on()` / `ctx.setTimeout()`（用 disposer 包副作用）
@@ -31,21 +39,21 @@ dsh loader 解析 plugin 文件（`./plugins/agint-memory/lib/index.js`），调
 
 ### 4. Tool 注册
 
-我们的 7 个 model-facing 工具（除 tool-stats 外）通过在 preset 里写 `id: agint-*-tools` + `name: ../../plugins/agint-*/lib/tools.js` 注册；该文件 `apply()` 把 `agint.*` Service 转写成 `Tool` 描述挂到 model 工具目录。
+model 面的工具通过在 preset 里写 `id: agint-*-tools` + `name: ../../plugins/agint-*/lib/tools.js` 注册（当前 **24 条**）；该文件 `apply()` 把 `agint.*` Service 转写成 `Tool` 描述挂到 model 工具目录。少数（如 `agint-tool-stats` 的 `tool_stats_summary`）由插件自己直接注册，不走 preset。
 
-`agint-tool-stats` 的 `tool_stats_summary` 由插件自己直接注册（不走 preset），因为它没有对应的 agint preset 工具行需要它。
+⚠️ 工具行的相对路径走的是**老路径口径**（指向兼容镜像位 `profiles/web/plugins/`），而服务插件已从 bundle 位加载 —— 所以 `install.sh` 对两个位置**双目标同步**，`bin/check-wiring.mjs` 的**查 E** 专守这份一致性：两份分叉就是两个模块实例、模块级状态不共享，**且不报错**。
 
 ### 5. Storage 域
 
-| 域 | 用途 | 互斥关系 |
-|---|---|---|
-| `agint` | memory | 与 `agint_rules` 互斥 |
-| `agint_rules` | rules | 与 `agint` 互斥 |
-| `agint_metrics` | metrics | 与 `agint` / `agint_rules` 互斥 |
-| `agint_evolve` | evolve proposals | 与 `agint` / `agint_metrics` 互斥 |
-| `agint_evolution`（v0.3 引入） | 进化记忆层 | 与全部其他域互斥 |
+各插件用 `defineDomain({ name, tables, … })` 声明自己的存储域，每个域独占一个 JSON 文件（落在 `$DSH_HOME/storages/`），读写锁由 dsh `storage` 服务管理。域之间约定**互斥**（同一插件不同时写多个域）。
 
-每个域独占一个 JSON 文件，由 dsh `storage` 服务管理读写锁。
+> 原表列 5 个域、属 v0.3 时代口径，**已过时故撤下**（插件数已到 32）。以下为准：
+
+```sh
+grep -rn "defineDomain" plugins/*/lib/index.js   # 域声明总入口
+ls "$DSH_HOME/storages/"                          # 实际落盘的域文件
+node bin/check-wiring.mjs                         # 查 D：声明了域但 storages/ 里连文件都没有 = 插件从未运行
+```
 
 ### 6. cron tick
 
@@ -79,36 +87,36 @@ agint-cron 监听 dsh 内部的 tick 事件（通过 `@deepseek-ai/cordis-plugin
 ## 升级 dsh 时怎么测
 
 ```sh
+# 0. 静态门禁（秒级，不用启动 dsh）：悬挂包名 / peer 兼容预演 / 版本漂移 / 改名残留
+node bin/check-dsh-compat.mjs
+
 # 1. 备份
 cp -a ~/.dsh ~/.dsh.bak-$(date +%s)
 
-# 2. 升级 dsh
-npm install -g @deepseek-ai/dsh@latest
+# 2. 升级 dsh —— ⛔ 必须带精确版本号，别用 @latest
+#    2026-09-24 实测：latest = 0.1.5-rc.3，而本机在跑 0.1.7-rc.1 —— 裸装 = 静默降级
+npm install -g @deepseek-ai/dsh@<精确版本>
 
-# 3. 跑 AGINT eval（v0.3 之后才有，目前手动）
+# 3. 真机冒烟
+dsh --dump-config          # 看 32 个插件与 preset 工具行是否都加载、零警告
 dsh --profile headless "..."
-# 看 9 个 plugin 是否都能 apply；preset 工具行是否都加载
 
-# 4. 跑 D-QAF 最小场景集
-cd ~/projects/AGINT
-node eval/scenarios/run-minimal.mjs
-# 期望：通过率 ≥ 90%
+# 4. 接线门禁（静态八查 + 运行时证据）
+node bin/check-wiring.mjs
+node bin/verify-umbrella.mjs
 
-# 5. 看 dsh CHANGELOG 里有没有 breaking change：
-#    - loader patch 语法变了？
-#    - tool name 改了？
-#    - storage 域 API 改了？
-#    - cron 事件名改了？
-#    - waterfall 钩子名改了？
-#    - sandbox 沙箱机制改了？
+# 5. 看上游 breaking changes（dsh 在 apps/cli）
+gh api "repos/deepseek-ai/deepseek-harness/commits?path=apps/cli&per_page=15" \
+  --jq '.[] | "\(.commit.author.date[0:10]) \(.sha[0:7]) \(.commit.message|split("\n")[0])"'
 ```
 
-## 已知耦合点（dsh 0.1.0-rc.6）
+## 已知耦合点（dsh 0.1.7-rc.1）
 
 - `tools/pre-execute` / `tools/post-execute` waterfall 名字
 - `tools/result` 事件名
-- `@deepseek-ai/dsh-tool-*` 包名
-- preset 里 `name: '@deepseek-ai/dsh-tool-X'` 的解析规则
+- `@deepseek-ai/dsh-tool-*` 与 `dsh-workflow-*` 包名（`dsh-workflow-worker-thread` → `dsh-workflow-ptc`）
+- preset 里 `name: '@deepseek-ai/dsh-tool-X'` 的解析规则；0.1.7 起 preset 改为**显式声明**（不再扫 `.agent-presets/` 目录）
+- bundle patch 的**两种路径基准**（insert `name:` 锚 patch 所在目录 / `config` 值按 profile 根解析）
 - `!!js` YAML 表达式的可用上下文
 - 沙箱机制（bwrap / Landlock / Seatbelt）的可用性
 
