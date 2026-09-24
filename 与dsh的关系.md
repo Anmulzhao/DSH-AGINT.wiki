@@ -119,5 +119,6 @@ gh api "repos/deepseek-ai/deepseek-harness/commits?path=apps/cli&per_page=15" \
 - bundle patch 的**两种路径基准**（insert `name:` 锚 patch 所在目录 / `config` 值按 profile 根解析）
 - `!!js` YAML 表达式的可用上下文
 - 沙箱机制（bwrap / Landlock / Seatbelt）的可用性
+- ⭐ **会话消息写入格式 v4**（0.1.7+）：插件往会话写消息时 `source.kind` 必须是 **producer-owned 形态 `plugin:<插件名>`**；旧的 `kind:'plugin'` 会被 v4 校验**硬拒**（界面报「本轮运行失败 format v4 message requires a producer-owned source kind」，注入那一轮直接失败）。AGINT 侧 `agint-rules` / `agint-restart` 已于 v0.8.4 改齐（K78）
 
 这些可能在 dsh rc7 / 1.0.0 时调整。
