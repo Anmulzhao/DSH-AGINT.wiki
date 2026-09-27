@@ -1,0 +1,76 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="1180" viewBox="0 0 1280 1180" font-family="'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif">
+<rect width="1280" height="1180" fill="#f7f8fa"/>
+<defs>
+<marker id="ah" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth"><path d="M0,0 L8,3 L0,6 Z" fill="#374151"/></marker>
+</defs>
+<text x="640" y="38" text-anchor="middle" font-size="26" font-weight="700" fill="#1f2937">AGINT 系统架构图 · v0.8.6</text>
+<text x="640" y="62" text-anchor="middle" font-size="14" fill="#6b7280">34 host Services · 24 preset 工具行 · 16 cron job · 基于 dsh bundle <tspan font-family="monospace">@agint/host</tspan></text>
+<rect x="340" y="80" width="600" height="54" rx="10" fill="#e5e7eb" stroke="#6b7280" stroke-width="1.5"/>
+<text x="640.0" y="114" text-anchor="middle" font-size="14" font-weight="600" fill="#1f2937">dsh (upstream runtime)  —  presets: code / cordis / minimal / standard + user-patch 注入</text>
+<line x1="640" y1="134" x2="640" y2="158" stroke="#374151" stroke-width="2" marker-end="url(#ah)"/>
+<rect x="310" y="164" width="660" height="50" rx="10" fill="#4f46e5"/>
+<text x="640.0" y="196" text-anchor="middle" font-size="14" font-weight="700" fill="#ffffff">AGINT dsh bundle 层  @agint/host  (v0.8.2 起)  —  cordis.patch.yml 挂载 34 个 agint-*</text>
+<line x1="640" y1="214" x2="640" y2="238" stroke="#374151" stroke-width="2" marker-end="url(#ah)"/>
+<rect x="40" y="248" width="580" height="118" rx="10" fill="#ffffff" stroke="#d1d5db" stroke-width="1.5"/>
+<rect x="40" y="248" width="580" height="30" rx="0" fill="#0ea5e9"/>
+<text x="330.0" y="269" text-anchor="middle" font-size="14" font-weight="700" fill="#ffffff">记忆与知识  （4）</text>
+<text x="330.0" y="300" text-anchor="middle" font-size="12.5" font-weight="500" fill="#1f2937">memory  ·  wiki  ·  memory-provider  ·  search-tools</text>
+<rect x="660" y="248" width="580" height="118" rx="10" fill="#ffffff" stroke="#d1d5db" stroke-width="1.5"/>
+<rect x="660" y="248" width="580" height="30" rx="0" fill="#10b981"/>
+<text x="950.0" y="269" text-anchor="middle" font-size="14" font-weight="700" fill="#ffffff">调度与治理  （4）</text>
+<text x="950.0" y="300" text-anchor="middle" font-size="12.5" font-weight="500" fill="#1f2937">cron  ·  rules  ·  metrics  ·  tool-stats</text>
+<rect x="40" y="384" width="580" height="118" rx="10" fill="#ffffff" stroke="#d1d5db" stroke-width="1.5"/>
+<rect x="40" y="384" width="580" height="30" rx="0" fill="#f59e0b"/>
+<text x="330.0" y="405" text-anchor="middle" font-size="14" font-weight="700" fill="#ffffff">反思与进化  （5）</text>
+<text x="330.0" y="436" text-anchor="middle" font-size="12.5" font-weight="500" fill="#1f2937">dream  ·  evolve  ·  evolution-memory  ·  diagnosis</text>
+<text x="330.0" y="456" text-anchor="middle" font-size="12.5" font-weight="500" fill="#1f2937">curriculum</text>
+<rect x="660" y="384" width="580" height="118" rx="10" fill="#ffffff" stroke="#d1d5db" stroke-width="1.5"/>
+<rect x="660" y="384" width="580" height="30" rx="0" fill="#ef4444"/>
+<text x="950.0" y="405" text-anchor="middle" font-size="14" font-weight="700" fill="#ffffff">D-QAF 质量层  （6+2）</text>
+<text x="950.0" y="436" text-anchor="middle" font-size="12.5" font-weight="500" fill="#1f2937">quality  ·  quality-sdk  ·  quality-static  ·  quality-sandbox</text>
+<text x="950.0" y="456" text-anchor="middle" font-size="12.5" font-weight="500" fill="#1f2937">quality-eval  ·  quality-report  ·  （+contract/policy 嵌套）</text>
+<rect x="40" y="520" width="580" height="118" rx="10" fill="#ffffff" stroke="#d1d5db" stroke-width="1.5"/>
+<rect x="40" y="520" width="580" height="30" rx="0" fill="#8b5cf6"/>
+<text x="330.0" y="541" text-anchor="middle" font-size="14" font-weight="700" fill="#ffffff">进化闭环引擎  （5）</text>
+<text x="330.0" y="572" text-anchor="middle" font-size="12.5" font-weight="500" fill="#1f2937">mutator  ·  population  ·  abtest  ·  mount</text>
+<text x="330.0" y="592" text-anchor="middle" font-size="12.5" font-weight="500" fill="#1f2937">evolution-driver</text>
+<rect x="660" y="520" width="580" height="118" rx="10" fill="#ffffff" stroke="#d1d5db" stroke-width="1.5"/>
+<rect x="660" y="520" width="580" height="30" rx="0" fill="#ec4899"/>
+<text x="950.0" y="541" text-anchor="middle" font-size="14" font-weight="700" fill="#ffffff">自进化执行层  （5）</text>
+<text x="950.0" y="572" text-anchor="middle" font-size="12.5" font-weight="500" fill="#1f2937">skill-autocreate  ·  curator  ·  skill-graph  ·  trajectory</text>
+<text x="950.0" y="592" text-anchor="middle" font-size="12.5" font-weight="500" fill="#1f2937">compress-guard</text>
+<rect x="40" y="656" width="1200" height="118" rx="10" fill="#ffffff" stroke="#d1d5db" stroke-width="1.5"/>
+<rect x="40" y="656" width="1200" height="30" rx="0" fill="#14b8a6"/>
+<text x="640.0" y="677" text-anchor="middle" font-size="14" font-weight="700" fill="#ffffff">观测与基础设施  （5）</text>
+<text x="640.0" y="708" text-anchor="middle" font-size="12.5" font-weight="500" fill="#1f2937">self-model  ·  event-bus  ·  restart  ·  session-extract  ·  ov-strategy</text>
+<line x1="640" y1="774" x2="640" y2="796" stroke="#374151" stroke-width="2" marker-end="url(#ah)"/>
+<rect x="310" y="802" width="660" height="48" rx="10" fill="#6366f1"/>
+<text x="640.0" y="833" text-anchor="middle" font-size="14" font-weight="700" fill="#ffffff">preset (presets/agint)  —  24 个 model 工具行  +  7 skills  +  智进人格</text>
+<line x1="640" y1="850" x2="640" y2="872" stroke="#374151" stroke-width="2" marker-end="url(#ah)"/>
+<rect x="310" y="878" width="660" height="48" rx="10" fill="#0891b2"/>
+<text x="640.0" y="909" text-anchor="middle" font-size="13" font-weight="700" fill="#ffffff">Runtime 数据  —  $DSH_HOME/storages/agint_*（34 个独占域）+ $AGINT_HOME/{dreams,wiki,reviews,eval}</text>
+<rect x="40" y="954" width="1200" height="96" rx="12" fill="#fef2f2" stroke="#dc2626" stroke-width="1.5"/>
+<text x="60" y="980" font-size="15" font-weight="700" fill="#dc2626">自进化闭环（v0.8.6 首次端到端跑通 + 实体存在性门）</text>
+<rect x="70.0" y="1012" width="150" height="26" rx="6" fill="#ffffff" stroke="#dc2626" stroke-width="1.5"/>
+<text x="145.0" y="1030" text-anchor="middle" font-size="12" font-weight="600" fill="#1f2937">diagnosis</text>
+<line x1="222.0" y1="1025.0" x2="228.0" y2="1025.0" stroke="#dc2626" stroke-width="1.5" marker-end="url(#ah)"/>
+<rect x="230.0" y="1012" width="150" height="26" rx="6" fill="#ffffff" stroke="#dc2626" stroke-width="1.5"/>
+<text x="305.0" y="1030" text-anchor="middle" font-size="12" font-weight="600" fill="#1f2937">mutator</text>
+<line x1="382.0" y1="1025.0" x2="388.0" y2="1025.0" stroke="#dc2626" stroke-width="1.5" marker-end="url(#ah)"/>
+<rect x="390.0" y="1012" width="150" height="26" rx="6" fill="#ffffff" stroke="#dc2626" stroke-width="1.5"/>
+<text x="465.0" y="1030" text-anchor="middle" font-size="12" font-weight="600" fill="#1f2937">population</text>
+<line x1="542.0" y1="1025.0" x2="548.0" y2="1025.0" stroke="#dc2626" stroke-width="1.5" marker-end="url(#ah)"/>
+<rect x="550.0" y="1012" width="150" height="26" rx="6" fill="#ffffff" stroke="#dc2626" stroke-width="1.5"/>
+<text x="625.0" y="1030" text-anchor="middle" font-size="12" font-weight="600" fill="#1f2937">mount</text>
+<line x1="702.0" y1="1025.0" x2="708.0" y2="1025.0" stroke="#dc2626" stroke-width="1.5" marker-end="url(#ah)"/>
+<rect x="710.0" y="1012" width="150" height="26" rx="6" fill="#ffffff" stroke="#dc2626" stroke-width="1.5"/>
+<text x="785.0" y="1030" text-anchor="middle" font-size="12" font-weight="600" fill="#1f2937">abtest</text>
+<line x1="862.0" y1="1025.0" x2="868.0" y2="1025.0" stroke="#dc2626" stroke-width="1.5" marker-end="url(#ah)"/>
+<rect x="870.0" y="1012" width="150" height="26" rx="6" fill="#ffffff" stroke="#dc2626" stroke-width="1.5"/>
+<text x="945.0" y="1030" text-anchor="middle" font-size="12" font-weight="600" fill="#1f2937">qualityEvaluator</text>
+<line x1="1022.0" y1="1025.0" x2="1028.0" y2="1025.0" stroke="#dc2626" stroke-width="1.5" marker-end="url(#ah)"/>
+<rect x="1030.0" y="1012" width="150" height="26" rx="6" fill="#ffffff" stroke="#dc2626" stroke-width="1.5"/>
+<text x="1105.0" y="1030" text-anchor="middle" font-size="12" font-weight="600" fill="#1f2937">evolution-memory</text>
+<path d="M1105.0,1038 C1105.0,1050 145.0,1050 145.0,1038" fill="none" stroke="#dc2626" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#ah)"/>
+<text x="40" y="1166" font-size="11" fill="#6b7280">事实基准：源码 plugins/ 与 AGENTS.md「本机实况」围栏块（2026-09-27 实测）。文档随发版滞后，以本机实况为准。</text>
+</svg>
