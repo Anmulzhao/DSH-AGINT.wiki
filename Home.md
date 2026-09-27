@@ -45,6 +45,7 @@ AGINT = **AGI INTelligence**。把 dsh 当作 runtime，在它之上构建一套
 - **框架**
   - [自进化宪法 D-QAF 与 HARM](./自进化宪法-D-QAF与HARM)
   - [设计与哲学](./设计与哲学)
+  - [美·专题](./agint-aesthetic-topical)
   - [进化哲学检查项](./进化哲学检查项)
   - [架构](./架构)
   - [与 dsh 的关系](./与dsh的关系)
