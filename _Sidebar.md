@@ -3,7 +3,8 @@
 - **[框架]**
   - [自进化宪法 D-QAF 与 HARM](./自进化宪法-D-QAF与HARM)
   - [设计与哲学](./设计与哲学)
-  - [美·专题](./agint-aesthetic-topical)
+  - [论智进之美](./agint-aesthetic-treatise)
+  - [美·专题（工作档案）](./agint-aesthetic-topical)
   - [进化哲学检查项](./进化哲学检查项)
   - [架构](./架构)
   - [与 dsh 的关系](./与dsh的关系)
