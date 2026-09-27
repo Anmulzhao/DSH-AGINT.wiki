@@ -1,0 +1,105 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1010" height="732" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12">
+<rect x="0" y="0" width="1010" height="732" fill="#0f1117"/>
+<text x="20" y="30" fill="#e6e6e6" font-size="18" font-weight="bold">AGINT 系统架构图 · v0.8.6（34 个 Cordis 插件 / 24 preset 工具行 / 16 cron）</text>
+<text x="20" y="50" fill="#9aa0a6" font-size="12">dsh runtime → user-patch / bundle 层 → 34 host Services → preset 工具 → 运行时数据；自进化闭环 v0.8.6 首次端到端跑通</text>
+<rect x="20" y="64" width="970" height="34" rx="8" fill="#1b2433" stroke="#3b82f6" stroke-width="1.5"/>
+<text x="34" y="86" fill="#cfe0ff" font-weight="bold">dsh（上游 runtime）— preset 协议 / loader / patch 模型 / cron tick / storage 域 / sandbox</text>
+<rect x="20" y="108" width="970" height="30" rx="8" fill="#232b1b" stroke="#84cc16" stroke-width="1.5"/>
+<text x="34" y="128" fill="#d7f5c0">AGINT user-patch / bundle 层（@agint/host，cordis.patch.yml 注入 34 个 agint-* Service）</text>
+<rect x="20" y="150" width="232" height="150" rx="8" fill="#161b22" stroke="#3a4556" stroke-width="1.5"/>
+<text x="30" y="170" fill="#7dd3fc" font-weight="bold">记忆与知识（4）</text>
+<line x1="28" y1="176" x2="244" y2="176" stroke="#2a3340"/>
+<circle cx="34" cy="188" r="2.5" fill="#84cc16"/>
+<text x="42" y="192" fill="#d4d4d4">agint-memory</text>
+<circle cx="34" cy="205" r="2.5" fill="#84cc16"/>
+<text x="42" y="209" fill="#d4d4d4">agint-wiki</text>
+<circle cx="34" cy="222" r="2.5" fill="#84cc16"/>
+<text x="42" y="226" fill="#d4d4d4">agint-memory-provider</text>
+<circle cx="34" cy="239" r="2.5" fill="#84cc16"/>
+<text x="42" y="243" fill="#d4d4d4">agint-search-tools</text>
+<rect x="266" y="150" width="232" height="150" rx="8" fill="#161b22" stroke="#3a4556" stroke-width="1.5"/>
+<text x="276" y="170" fill="#7dd3fc" font-weight="bold">调度与治理（4）</text>
+<line x1="274" y1="176" x2="490" y2="176" stroke="#2a3340"/>
+<circle cx="280" cy="188" r="2.5" fill="#84cc16"/>
+<text x="288" y="192" fill="#d4d4d4">agint-cron</text>
+<circle cx="280" cy="205" r="2.5" fill="#84cc16"/>
+<text x="288" y="209" fill="#d4d4d4">agint-rules</text>
+<circle cx="280" cy="222" r="2.5" fill="#84cc16"/>
+<text x="288" y="226" fill="#d4d4d4">agint-metrics</text>
+<circle cx="280" cy="239" r="2.5" fill="#84cc16"/>
+<text x="288" y="243" fill="#d4d4d4">agint-tool-stats</text>
+<rect x="512" y="150" width="232" height="150" rx="8" fill="#161b22" stroke="#3a4556" stroke-width="1.5"/>
+<text x="522" y="170" fill="#7dd3fc" font-weight="bold">反思与进化（5）</text>
+<line x1="520" y1="176" x2="736" y2="176" stroke="#2a3340"/>
+<circle cx="526" cy="188" r="2.5" fill="#84cc16"/>
+<text x="534" y="192" fill="#d4d4d4">agint-dream</text>
+<circle cx="526" cy="205" r="2.5" fill="#84cc16"/>
+<text x="534" y="209" fill="#d4d4d4">agint-evolve</text>
+<circle cx="526" cy="222" r="2.5" fill="#84cc16"/>
+<text x="534" y="226" fill="#d4d4d4">agint-evolution-memory</text>
+<circle cx="526" cy="239" r="2.5" fill="#84cc16"/>
+<text x="534" y="243" fill="#d4d4d4">agint-diagnosis</text>
+<circle cx="526" cy="256" r="2.5" fill="#84cc16"/>
+<text x="534" y="260" fill="#d4d4d4">agint-curriculum</text>
+<rect x="758" y="150" width="232" height="150" rx="8" fill="#161b22" stroke="#3a4556" stroke-width="1.5"/>
+<text x="768" y="170" fill="#7dd3fc" font-weight="bold">D-QAF 质量层（6）</text>
+<line x1="766" y1="176" x2="982" y2="176" stroke="#2a3340"/>
+<circle cx="772" cy="188" r="2.5" fill="#84cc16"/>
+<text x="780" y="192" fill="#d4d4d4">agint-quality-eval</text>
+<circle cx="772" cy="205" r="2.5" fill="#84cc16"/>
+<text x="780" y="209" fill="#d4d4d4">agint-quality-sandbox</text>
+<circle cx="772" cy="222" r="2.5" fill="#84cc16"/>
+<text x="780" y="226" fill="#d4d4d4">agint-quality-policy</text>
+<circle cx="772" cy="239" r="2.5" fill="#84cc16"/>
+<text x="780" y="243" fill="#d4d4d4">agint-quality-report</text>
+<circle cx="772" cy="256" r="2.5" fill="#84cc16"/>
+<text x="780" y="260" fill="#d4d4d4">agint-quality-sdk</text>
+<circle cx="772" cy="273" r="2.5" fill="#84cc16"/>
+<text x="780" y="277" fill="#d4d4d4">agint-quality-static</text>
+<rect x="20" y="316" width="232" height="150" rx="8" fill="#161b22" stroke="#3a4556" stroke-width="1.5"/>
+<text x="30" y="336" fill="#7dd3fc" font-weight="bold">进化闭环引擎（5）</text>
+<line x1="28" y1="342" x2="244" y2="342" stroke="#2a3340"/>
+<circle cx="34" cy="354" r="2.5" fill="#84cc16"/>
+<text x="42" y="358" fill="#d4d4d4">agint-mutator</text>
+<circle cx="34" cy="371" r="2.5" fill="#84cc16"/>
+<text x="42" y="375" fill="#d4d4d4">agint-population</text>
+<circle cx="34" cy="388" r="2.5" fill="#84cc16"/>
+<text x="42" y="392" fill="#d4d4d4">agint-abtest</text>
+<circle cx="34" cy="405" r="2.5" fill="#84cc16"/>
+<text x="42" y="409" fill="#d4d4d4">agint-mount</text>
+<circle cx="34" cy="422" r="2.5" fill="#84cc16"/>
+<text x="42" y="426" fill="#d4d4d4">agint-evolution-driver</text>
+<rect x="266" y="316" width="232" height="150" rx="8" fill="#161b22" stroke="#3a4556" stroke-width="1.5"/>
+<text x="276" y="336" fill="#7dd3fc" font-weight="bold">自进化执行层（5）</text>
+<line x1="274" y1="342" x2="490" y2="342" stroke="#2a3340"/>
+<circle cx="280" cy="354" r="2.5" fill="#84cc16"/>
+<text x="288" y="358" fill="#d4d4d4">agint-skill-autocreate</text>
+<circle cx="280" cy="371" r="2.5" fill="#84cc16"/>
+<text x="288" y="375" fill="#d4d4d4">agint-curator</text>
+<circle cx="280" cy="388" r="2.5" fill="#84cc16"/>
+<text x="288" y="392" fill="#d4d4d4">agint-skill-graph</text>
+<circle cx="280" cy="405" r="2.5" fill="#84cc16"/>
+<text x="288" y="409" fill="#d4d4d4">agint-trajectory</text>
+<circle cx="280" cy="422" r="2.5" fill="#84cc16"/>
+<text x="288" y="426" fill="#d4d4d4">agint-compress-guard</text>
+<rect x="512" y="316" width="232" height="150" rx="8" fill="#161b22" stroke="#3a4556" stroke-width="1.5"/>
+<text x="522" y="336" fill="#7dd3fc" font-weight="bold">观测与基础设施（5）</text>
+<line x1="520" y1="342" x2="736" y2="342" stroke="#2a3340"/>
+<circle cx="526" cy="354" r="2.5" fill="#84cc16"/>
+<text x="534" y="358" fill="#d4d4d4">agint-self-model</text>
+<circle cx="526" cy="371" r="2.5" fill="#84cc16"/>
+<text x="534" y="375" fill="#d4d4d4">agint-event-bus</text>
+<circle cx="526" cy="388" r="2.5" fill="#84cc16"/>
+<text x="534" y="392" fill="#d4d4d4">agint-restart</text>
+<circle cx="526" cy="405" r="2.5" fill="#84cc16"/>
+<text x="534" y="409" fill="#d4d4d4">agint-session-extract</text>
+<circle cx="526" cy="422" r="2.5" fill="#84cc16"/>
+<text x="534" y="426" fill="#d4d4d4">agint-ov-strategy</text>
+<rect x="20" y="492" width="970" height="34" rx="8" fill="#1e1b2b" stroke="#a855f7" stroke-width="1.5"/>
+<text x="34" y="514" fill="#e9d5ff">AGINT preset（presets/agint*/agent.cordis.yml）— 暴露 24 个 model 工具行（memory_* / wiki_* / cron_* / dream_* / …）+ 6 skills + 智进人格</text>
+<rect x="20" y="536" width="970" height="34" rx="8" fill="#2b1b1b" stroke="#f59e0b" stroke-width="1.5"/>
+<text x="34" y="558" fill="#fde6b8">运行时数据（gitignore，分散域）— $DSH_HOME/storages/agint_*.json（34 个独立域）+ $AGINT_HOME/{dreams,wiki,reviews}</text>
+<text x="20" y="594" fill="#fca5a5" font-size="12" font-weight="bold">⭐ 自进化闭环（v0.8.6 首次端到端跑通）：</text>
+<text x="20" y="612" fill="#f1b0b0" font-size="11">evolution-driver → diagnosis.completed → mutator → population → mount → abtest → qualityEvaluator → evolution-memory</text>
+<text x="20" y="630" fill="#f1b0b0" font-size="11">含实体存在性门（内容级编造落盘前拦死）；cron evolution-cycle 周日 04:15 周期驱动</text>
+</svg>
