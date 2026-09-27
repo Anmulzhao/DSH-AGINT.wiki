@@ -4,6 +4,7 @@
   - [自进化宪法 D-QAF 与 HARM](./自进化宪法-D-QAF与HARM)
   - [设计与哲学](./设计与哲学)
   - [论智进之美](./agint-aesthetic-treatise)
+  - [美之神谕层 技术方案](./agint-aesthetic-oracle)
   - [进化哲学检查项](./进化哲学检查项)
   - [架构](./架构)
   - [与 dsh 的关系](./与dsh的关系)
