@@ -700,3 +700,32 @@ AGINT_AESTHETIC_ORACLE_LLM=all    → 三级全开（⭐ 默认）
 - v2.2 — 2026-09-27 重做（已废弃，评审 3×P0 + 4×P1 + 示例虚构）
 - v2.3 — 2026-09-27 语义修复 + 方案 C 架构落定（老板拍板："先修语义，再落方案 C 架构"）
 - **v2.4 — 2026-09-27 LLM 增强档（可选）落定**（老板拍板：① 升 v2.4　② 隐私边界按 8.1.3.1 契约　③ 默认拉满 `all`；前提：Day 0-7 全部验收通过）
+
+---
+
+## 实施记录（生产事故与验证）
+
+**2026-09-28 · summary() 丢 meta → 晨报总分虚标 100（已修复）**
+
+Day 6-7 观察期第一天发现：09-28 晨报美总分播 **100**（同日标定应 52.4），四维中
+noise / confidence / redundancy 全 N/A。取证链：oracle 存储 `lastGood.atomic` 六个
+原子值 null → 生产 metrics 存储里 meta **完整**（noEvidence=71 / rulesTotal=26 /
+wikiTotal=19 / avgConfXCompliance=0.5406）→ 根因在 `agint-metrics` service 层：
+`summary()` 返回体漏带 `meta`（`series()` 一直带）。神谕层派生全靠 meta，拿不到 →
+权重归一后满分。两侧单测各自全绿、接缝处静默断裂（AC-0a 直测 computeMetrics，
+绕过了 service 层）——**「采集通电了」≠「消费通道通电了」的接缝案例**。
+
+- 修复：summary() 补 `meta: rec.meta`；新增 `test/service-summary.test.js` 钉死接缝
+- 复算验证：生产 meta 逐项代入 §3.6 = **53.6**（与 09-27 标定 52.4 的差异为
+  wiki 18→19 页、memory 336→362 条的自然波动，合理）
+- 连带症状自愈：09-28 weekly `proposals: 0` 同为四维 N/A 的下游，修复后 weekly
+  将正常提 3 条（noise −21.9 / redundancy −20 / confidence −4.6，top3）
+- 部署：bundle 位 + 兼容位已同步，**需重启 dsh web**，下轮 04:00 采集 / 09:00 广播生效
+
+**其他在案观察**（暂不处置）：
+
+- metrics 存储每轮每 key 双写（bundle 位 + `profiles/web/plugins` 兼容位双实例各跑
+  一次 collect，ts 差 ~120ms）。`summary()` 按 ts 取最新，无实害；删兼容位有风险
+  （老路径代码可能引用），留观。
+- Day 8-10 LLM 增强档（§8.1）未动工：前提「Day 0-7 验收通过 + 首周基线建立」未满足，
+  待观察期走完 + meta 修复经明晨广播验证后启动 L1。
