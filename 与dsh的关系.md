@@ -66,6 +66,7 @@ agint-cron 监听 dsh 内部的 tick 事件（通过 `@deepseek-ai/cordis-plugin
 - ✗ 没在 dsh 安装目录下加任何文件
 - ✗ 没改官方 preset（`@deepseek-ai/dsh/config/agent-presets/{code,cordis,minimal,standard}`）
 - ✗ 没绕过 dsh 的 sandbox / approval / 任何安全门
+- ✗ ⚑ **不做 dsh 官方路线已覆盖的产品能力**（2026-10-01 校准）：沙箱后端、GUI / 浏览器自动化、远程与移动端支持、会话分享与多人协作、个性化长期记忆的**存储**、官方插件市场 —— 这些由 dsh 自己做，AGINT 只做融合采用与适配（S1–S7，见 [路线图 · 与 dsh 官方路线的分工](./路线图#与-dsh-官方路线的分工2026-10-01-校准)）
 
 ## D-QAF 安全边界（与 dsh 集成侧）
 
