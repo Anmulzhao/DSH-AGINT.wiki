@@ -1081,6 +1081,65 @@ function computeEntryHash(entry) {
 **REJECT / ABSTAIN 也要入链**：Ledger 记录的是"进化发生过什么"，不是"进化成功过什么"。
 §3.2 定代际时已写明"被拒绝的期也计入"，Ledger 若只记 AUTO_DEPLOY，就等于在证据层重新美化了一遍历史。
 
+> **实现回写（2026-10-03，Sprint 22 #10 落地：driver 的决策接上 `ledger.append`）**
+>
+> 落地形态：新增 `plugins/agint-evolution-driver/lib/ledger-writer.js`（写入侧适配器，
+> 站在 `policy.decide()` 与 `agint.evolution.ledger.append()` 之间），API 为
+> `buildLedgerEntry()`（纯函数，可单测）+ `createLedgerWriter(ctx).writeDecision()`（取依赖、落盘）。
+>
+> **① 写入时机：决策点落链，⛔ 不等 outcome 回填**（与 §7.1 集成测试行的顺序矛盾，据此裁定，该表已同步）。
+> 三条理由：
+> (a) 纪律 5/6 要求 `contractId` 幂等且一 contractId 一条目，"决策 + 回滚"必须落在同一条的
+> `summary.decision` 上，链上只有"决策之后追加"这一个合法时机；
+> (b) 等回填就要么改写已入链条目（改 `summary` = 换 entryHash = 自毁链，违反纪律 9），
+> 要么补写第二条（违反纪律 6）；
+> (c) 被 §4.3.5 时序硬约束卡死——链一旦成形，"补记"只能追加尾部并标 `reconstructed`，
+> 把实时决策做成补记是给诚实记录降级。
+> ⇒ **`predictedDelta` / `actualDelta` / `predictionQuality` / `predictionSource` 在链上恒为 null**，
+> 它们是"未回填"而非"为 0"；PQ 走 §4.5 的读侧计算，⛔ 永不回写进链。
+>
+> **② 实时条目的 `contractId = proposal.id`**（FROZEN、稳定、天然幂等）。
+> `createContractManager` 至今无生产调用点、`contract_locks` 0 行，所以
+> `references.contractHash` / `lockEventId` **保持 null**——这与重建侧同形，是能力边界不是缺漏。
+> 命名空间上不冲突：重建侧用 `REBUILD:<proposalId>`（§4.3.5 回写 ③），实时侧用裸 `proposalId`。
+>
+> **③ 证据不全就拒写，⛔ 不造字段。** 六个 blocker 码：`NO_PROPOSAL_ID`、
+> `MUTATION_TYPE_UNEVIDENCED`、`NO_VARIANT_ROW`、`TARGET_METRIC_UNEVIDENCED`、
+> `DECISION_UNEVIDENCED`、`TIMESTAMP_UNEVIDENCED`；`changedPlugins` 只认 `plugins/<name>/` 前缀，
+> 取不到就留空数组（不猜归属）。生产 `variants` 的 `expected_effect.metric` 全是 `"unspecified"` ⇒
+> 原样入链，**不做美化**（它进 `targetMetric` 与 digest，事后看得出发音是谁的）。
+> `mutationType` / `decision` 不在 driver 侧再写一份枚举——memory 插件的 zod enum 是唯一闸，
+> 非法值表现为一次可见的 `APPEND_FAILED`，避免出现第二个真相源。
+>
+> **④ `references.eventBusIds` 绑真实 `envelopeId`。** 为此 `lib/index.js` 的 `publish()`
+> 返回值从 `boolean` 改为 `res.envelopeId ?? null`（`bus.js:164-169` 早就返回它，之前被丢掉），
+> 决策分支把它接住后传写入器。链上因此能指回总线里那条执行事实，而不是"我记得发过"。
+>
+> **⑤ 修了一处假绿：`commitAudit.reverted` 此前在 REJECT 分支硬编码 `true`。**
+> 后果是"被拒但改动仍留在仓库"与"干净回滚"在落盘 summary 上长得一样。改为 `restored.ok`，
+> 并把回滚事实钉进参与哈希的 `hypothesisDigest`（`exec=reverted` / `exec=NOT-reverted`）——
+> 让它在锚定之后仍然可验。
+>
+> **⑥ 纪律 3 的"可见"落在三处，且失败不反转仓库状态**：
+> 返回值 `status`（`APPENDED` / `IDEMPOTENT` / `LEDGER_UNAVAILABLE` / `APPEND_FAILED` / blocker 码）
+> + `state.ledgerWritten` / `ledgerFailed` 计数进 `evolution.cycle.summary` 与 `status()`
+> + 一条 `failure_pattern`（`evolution-ledger-<status>`，severity high，evidence 带 proposalId/decision/path）。
+> ⚠️ 与 service 层的差别要说清：`ledger.js` 的追加**是抛错的**（纪律 3 的原文），
+> driver 侧适配器把它捕获成可见记录、不向上崩掉进化主链。**残余风险：一次"改动已提交、留痕失败"会并存**——
+> 靠 `lastError` 与 failure_pattern 暴露，不靠静默。warn 只到 stdout，常驻进程读不到，所以必须走 pattern 通道。
+> 留痕失败**不**触发回滚：回滚的判据是策略与校验，不是记账成败。
+>
+> **⑦ 部署顺序有硬副作用（先读这条再上线）**：本接线一跑，首条实时条目就永久关闭重建窗口
+> （§4.3.5）。 ⇒ 上线前必须先执行 `ledger.rebuild({ apply: true })`，或显式接受放弃重建。
+> 当前实测 `evolution_ledger` 0 行、窗口为【开】。
+>
+> **测试**：`test/ledger-writer.test.mjs` 19 case（字段溯源、六种 blocker、软依赖晚挂载、
+> 幂等重放、抛错转可见、裸 ctx 不 TypeError、digest 确定性与 200 字符截断）；
+> `test/smoke.mjs` T25 断言 AUTO_DEPLOY 条目的链上字段逐条对真值，
+> T25c / T25c-b 把 REJECT 与 ABSTAIN 参数化跑**真实 tmpdir 回滚 + 真实入链**，
+> 并断言 `addFailure` 里没有 `evolution-ledger-*`（写成即不许留失败）。红绿自证：把写入了的
+> `decision` 变量换成常量后 T25 变红，已复原。
+
 #### 4.3.5 历史条目重建（§4.6 #7 的规格）
 
 重建脚本从 `event_bus` + `agint_population` + `.agint-preimage` 反推 ≥5 条历史条目，规则：
@@ -1103,6 +1162,53 @@ function computeEntryHash(entry) {
 **诚实边界（必须写进对外口径）**：锚定只能证明"从第一条锚点起，这条前缀已经存在"，
 **不能证明重建条目所声称的历史时刻**。所以重建部分进入的是**可追溯**宣称，不是**防篡改时间**宣称；
 Growth Report 与 §6.3 风险表要求区分"原始记录 / 重建记录"，两者不混算。
+
+> **实现回写（2026-10-03，Sprint 22 落地后）**
+>
+> **① 落地形态：一份推导，两个入口。**
+> `lib/ledger-rebuild.js` 的 `buildRebuildPlan()` 是**纯函数**（不 import `node:fs`，输入只有
+> `events / variants / preimageStat`）。`bin/rebuild-ledger-history.mjs`（只读报告，供 §4.6 #7 的
+> "人工核对"）与宿主服务方法 `agint.evolution.ledger.rebuild()` 都 import 它。
+> 抄两份的后果不是重复代码，是**人核对过的计划与实际入链的条目不是同一套口径**——
+> 那正好废掉人工核对这道闸。取数器单列 `lib/ledger-rebuild-sources.js`
+> （只读整单元 JSON；preimage 探测只认仓内 `.agint-preimage/` 前缀，`..` 与绝对路径拒探）。
+>
+> **② ⛔ 不重建 Contract / contract_locks，上面规则 1 的"≥5 份 Contract"据此改判**（§7.1 表同步）。
+> 理由不是工作量，是**语义**：`hypothesisLock` 存在的唯一目的就是证明"预测**先于**执行"，
+> 它靠的是时间先后。今天补算一份锁并写去 9 月 27 日，证明的只能是"今天算的"，
+> 却对外宣称证明了过去——那是**用伪造的证据保护证据**，正是 §4.2 要防的那类事。
+> ⇒ 重建只补"序列证据"：条目里 `references.contractHash` / `lockEventId` **恒为 null**，
+> 这不是缺漏，是这次重建的能力边界。
+>
+> **③ 三个标记的确切含义**（对外表述必须照这段说）：
+> `contractId = "REBUILD:<proposalId>"` 是**幂等键的命名空间**，不是"存在一份 Contract"；
+> `generation` 有证据时取 `variants.generation` 转 `GEN-<3 位>`（生产现存 7 行全是 0 ⇒ `GEN-000`），
+> 无证据时写显式 `GEN-UNKNOWN`；`evidenceCompleteness` 的明细在计划的
+> `entries[].evidence.missingEvidence`，**不进条目**（条目形状是可哈希的 FROZEN 形状，
+> 而明细顺着 `references.eventBusIds` 随时可重算）。
+> ⚠️ `predictedDelta / actualDelta / predictionQuality / predictionSource` 恒 null 且
+> **不计入** completeness——它们是 Phase 1 往后才产生的预测字段，历史里本来就没有；
+> 算进"缺证据"会让每条重建自动 PARTIAL，标记就失去分辨力。
+>
+> **④ 时序硬约束的实现**：`apply()` 先扫链，发现任何 `reconstructed !== true` 的条目即
+> 返 `REBUILD_TIMING_VIOLATION` 且**零写入**；⛔ 不提供 `force` 开关——合法的后补动作是
+> "追加尾部并如实标注"，那是单独的人工决定，不该由重建脚本替人做。
+> 另两道闸：`apply` 缺省 false（与 `decayScanRun` 的 `apply?` 约定一致）；
+> 可重建 <5 条即 `REBUILD_INSUFFICIENT_EVIDENCE` 拒写（凑不满门槛就该先看为什么缺）。
+> 中途写失败即停：已写前缀合法（seq 连续），修好取数口径重跑，靠 contractId 幂等从断点续。
+>
+> **⑤ 生产实况（2026-10-03 实测，`node bin/rebuild-ledger-history.mjs`）**：
+> 事件源 `agint_event_bus.json` 14,545 行（`tables.events`，行形如 `{envelope:{id,topic,occurredAt,payload}}`），
+> `variants` 7 行，`.agint-preimage/` 6 个 `.bak`。可重建 **6 条**（≥5 达标，全部 `FULL`：
+> 4 条 `AUTO_DEPLOY`/`PENDING_REVIEW` 提交 + 2 条 `REJECT` 回滚），
+> 拒绝 **1 条**：`7b36ceb8…  evolution.mutation.rejected @2026-09-27T10:18:15.793Z`
+> ⇒ `NO_VARIANT_ROW`（该提案在 validate 阶段就被拒、从未生成变体，
+> `mutationType` / `targetMetric` 无从取证 ⇒ 如实拒绝，⛔ 不补默认值）。
+> 链上实时条目 0 条 ⇒ 时序窗口【开】。
+> ⚠️ 两处与 v1.2 纸面口径不符的实况：事件 id 是 UUID（不是示例里的 `evt_xxx` 短前缀）；
+> `variants.commit_id` 存的其实是 **proposalId**（UUID），不是 git commit ⇒ 条目 `references.gitCommit`
+> 只能留 null，`populationCandidateId` 填的是 `variant_id`。
+>
 
 ### 4.4 Git 外部锚定机制
 
@@ -1339,13 +1445,60 @@ Ledger 的 Merkle 结构为 Phase 3 的进化包导出提供基础：
 | 4b | 锚定链检查不误报 | 本周新增 0 条 / 2 条 / 5 条三种情况均**不**误报断链，且都追加锚点行 | 专项测试（v1.0 判据在这三种下有两种误报） |
 | 4c | 锚点历史可重放 | `--anchors` 逐 commit 比对行序列单调、hash 与 ledger 一致 | 测试副本上伪造一行并 commit → 必须被 `--anchors` 抓出（v1.0 的 git blame 方案在此场景恒绿） |
 | 5 | 篡改可检测 | 故意改写 ledger 一条记录 → 校验失败 + 告警 | 专项测试（在测试副本上操作） |
-| 5b | 尾部删除/回滚可检测 | 删掉 head 或用 `.bak-*` 覆盖 → head 单调性检查失败 | 专项测试（对齐 §4.1 的 7 份历史副本现实） |
+| 5b | 尾部删除/回滚可检测 | 删掉 head 或用 `.bak-*` 覆盖 → ⚠️ **实测修正**：纯链内**察觉不到**尾部删除（如实输出 `TAIL_TRUNCATION_UNCHECKABLE`），必须由 git 锚点的 Entry Count + Head Entry Hash 抓（`ANCHOR_AHEAD_OF_CHAIN`） | 专项测试（对齐 §4.1 的 7 份历史副本现实；判据与盲区见本节末「验收执行记录」#5b） |
 | 6 | 不自动修复 | 篡改后 ledger 只标记不重写；校验器只读 | 代码审查 + 测试断言（校验前后文件字节级不变） |
 | 6b | 写入协议合规 | 逐条同步写、CAS 冲突即拒、同 contractId 幂等、**未复用 EvolutionLogBuffer**、失败不静默降级 | 代码审查（grep 无 logBuffer 引用）+ 崩溃重放测试 + 并发双写测试 |
+| 6c | **每一次决策都入链**（含 REJECT/ABSTAIN） | driver 的 `policy.decide()` 结果逐条经 `agint.evolution.ledger.append` 入链；写不进必须可见（返回值 status + `ledgerWritten/ledgerFailed` 进 `evolution.cycle.summary` + `evolution-ledger-<status>` failure_pattern） | 2026-10-03 测试层证据：`ledger-writer.test.mjs` 19 case + `smoke.mjs` T25/T25c/T25c-b（REJECT 与 ABSTAIN 参数化跑真实回滚并断言真实入链、且成功时不得留 ledger 失败）——**契约测试口径：mock 复刻真实下游**。⚠️ **运行态未验**：driver 尚未部署到运行槽、`evolution_ledger` 生产 0 行 ⇒ 本项要等 §4.4.2 真实锚定那一轮以生产条目复核，不得凭单测绿判通过（同 #4 的口径） |
 | 7 | 历史 ledger 重建 | 用现有 event_bus + population + preimage 重建 ≥5 条 entry，均标 `reconstructed: true` + `evidenceCompleteness` | 重建脚本 + 人工核对；证据不全字段为 null 而非推测值；**重建发生在首条实时条目入链前**（§4.3.5 时序硬约束），否则只能追加尾部 |
 | 8 | 事件与 topic 登记 | `evolution.ledger.anchored` 出现在 `docs/event-topics.json` 且生产有真实事件行 | `bin/verify-event-topics.mjs` exit 0 + 查 `agint_event_bus.json` |
 | 9 | 信任层级不夸大 | 无远端可比时输出 `ANCHOR_REMOTE_UNVERIFIED`；报告不得写"已外部锚定" | `--anchor` 输出断言 + Growth Report 措辞评审（§4.4.5） |
 | 10 | 门禁脚本交付 | `bin/verify-ledger-chain.mjs` / `bin/anchor-ledger.mjs` 零第三方依赖可独立运行 | `node bin/*.mjs --json` 本地跑通；⚠️ **接入 CI 本轮不验收**：仓库无 `.github/`（§0.3 前置项），workflow 待真有 CI 时再接，与 Sprint 22 交付口径一致 |
+
+**验收执行记录（2026-10-03，Sprint 22 收口逐项实跑）**
+
+口径只有三种，⛔ 不合并：
+**✅** 本轮有可复跑证据；**🧪** 代码与测试到位、运行态未验（未部署）；**❌** 未达成（需生产条件或后续 Sprint）。
+
+先记运行态事实（全部为本机实测，非推断）：
+
+| # | 取证对象 | 实测结果 | 含义 |
+|---|---|---|---|
+| R1 | `~/.dsh/storages/agint_evolution.json` | `unit={name:agint_evolution,version:1}`，`tables` 只有 `evolution_log` 202 / `failure_pattern` 8 / `success_template`5 | `evolution_ledger` **未落表**；既有数据一行没丢（§4.6 #1b 的对照基线） |
+| R2 | 运行槽 `~/.dsh/.agint-bundle/plugins/` 与 `~/.dsh/profiles/web/plugins/` | 两侧 `agint-evolution-memory/lib/` 只有 `decay/index/log-buffer/schema/tools` | **ledger 全套代码不在运行槽** ⇒ 任何"生产已生效"的说法都不成立 |
+| R3 | cron 任务表 `agint-cron/lib/jobs.js` | 仓内 22 个 `id:`（含 `ledger-anchor`），运行槽 21 个 | 锚定任务**已声明、未部署** |
+| R4 | `agint_event_bus.json` | 13,391 行事件里 `evolution.ledger.anchored` **0 行**；进化侧现有 `evolution.mutation.committed` 4 / `rolledback` 2 / `rejected` 1 | 锚定从未真跑；同时给出 #6c 上线后要记的真实决策分布 |
+| R5 | `docs/evolution-ledger-anchor.md` | 398 字节，仅表头 + 6 列分隔行，**0 条数据行** | §4.6 #4 的"≥3 条锚点"目前为 0 |
+| R6 | ledger 条目数 | 0（链未开） | §4.3.5 重建窗口**仍为【开】**，#7 的 `apply` 仍是合法动作 |
+
+逐项结论：
+
+| # | 项 | 状态 | 复跑证据（2026-10-03） |
+|---|---|---|---|
+| 1 | 链式 hash 实现 | 🧪 | `ledger-service.test.mjs` 22 case（seq=1 创世、逐条接续、跨批 roll-up）；判据本身要"查生产文件"⇒ R1/R2 说明运行态无从查 |
+| 1b | 加表不升 version | 🧪 | `lib/index.js:74` `version: 1` + `:83` 声明 `evolution_ledger`；`ledger-service` 末条用例实测 `apply()` 后表在 **version 1** 的域里注册。既有表基线 202/8/5（R1） |
+| 2 | hash 确定性 + golden 向量 | ✅（Windows）/❌（ubuntu） | `fixtures/ledger-hash-vectors.json` 共 **26 条**（canonical 11 + entryHash 4 + invariance 3 + rollup 4 + throws 4，≥8 达标）；`ledger-vectors.test.mjs` 39 case 里 11 条断言**三份实现逐字节一致**。跨环境那一半：无 CI，本轮不判 |
+| 2b | 确定性四个来源 | ✅ | `invariance` 3 条 + `ledger-canonical.test.mjs` 17 case + `ledger-service`「时间戳非法⇒拒写」 |
+| 2c | 回写字段不参与哈希 | ✅ | `ledger-vectors`「post_writeback_fields_excluded（验收 2c）」+ `ledger-service`「markAnchored 回写后 entryHash 不变」 |
+| 3 | Merkle proof 可用 | ✅ | `ledger-proof.test.mjs` **13 case**（≥10 达标，含满批/单叶/奇数/跨批/深度≤3/伪造批末根/前缀根截断）+ bin「`--entry` 输出可解析 proof 且自校验」 |
+| 3b | 创世与连续性 | ✅ | `ledger-service`「seq=1 用创世常量」「空洞 ⇒ LEDGER_GAP 拒写」+ bin「SEQ_GAP at seq=3」「整链前移 ⇒ GENESIS_MISMATCH」 |
+| 4 | Git 锚定生效 | ❌ | R5：锚点 0 行。判据"≥3 条锚点"要 3 次真锚定 = 3 周（Mon 10:15），且前置是 R2/R3 部署 + 链里有条目。**本轮不可能达成** |
+| 4b | 锚定链检查不误报 | ✅ | bin 三条：本周 0 新增不误报 / 锚定后前进 2 条按锚点自身 seq 比对 / 锚点与 head 一致判通过；`ledger-anchor.test.mjs` 11 case 含「0 新增也要留一行」 |
+| 4c | 锚点历史可重放 | ✅（本轮补齐） | 代码早有四道判据（行数单调、新增行对链重放、commit 链连续、旧行逐字段回比），**但 §7.1 承诺的"伪造一行并 commit 必须被 `--anchors` 抓出"此前没有测试** —— 只有"文件未入库 ⇒ 失败"一条。本轮在 `bin/verify-ledger-chain.test.mjs` 补 **5 个 case**（校验器复制进临时 git 仓跑，走同一份生产代码路径）：正例（逐 commit 两行 ⇒ exit 0）、伪造行 ⇒ `ANCHOR_ROW_UNREPLAYABLE`、**重写已提交的历史行 ⇒ `ANCHOR_ROW_REWRITTEN` 且同字节在 `--anchor` 下恒绿（这就是 v1.0 盲区的可执行对照）**、删行 ⇒ `ANCHOR_ROWS_SHRANK`、一次塞两行 ⇒ `ANCHOR_ROWS_JUMPED`。文件由 19 case → **24 case** |
+| 5 | 篡改可检测 | ✅ | bin「改 summary ⇒ `ENTRY_HASH_MISMATCH` + exit 1」「改 entryHash 本身 ⇒ 重算与存量不符」 |
+| 5b | 尾部删除/回滚可检测 | ✅（**判据需按实测修正**） | 原判据写"head 单调性检查失败"，实跑结论不同：**纯链内删尾条察觉不到**（剩余条目存的仍是各自追加时的前缀值，自洽），脚本如实输出 `TAIL_TRUNCATION_UNCHECKABLE`（note，不是 fail）；抓它必须靠外部计数 —— bin 用例断言 `--anchor` 对同一份字节判 `ANCHOR_AHEAD_OF_CHAIN` + exit 1。**盲区是哈希链的固有性质，不是漏洞，⛔ 不得为了绿而假装链内能抓** |
+| 6 | 不自动修复 | ✅ | bin「校验器只读：跑完之后文件字节不变」+ `ledger-service`「锚定发现条目已被改写 ⇒ 标 ANCHOR_MISMATCH + TAMPERED，不重写内容（纪律 9）」；两个脚本失败时都只打印"标记、告警、冻结、人工取证" |
+| 6b | 写入协议合规 | ✅ | `ledger-service` 静态纪律用例（`lib/ledger.js` 不引用 logBuffer）+ 逐条同步「N 条 = N 次 put」+ 幂等「同 contractId 重放不新增」+ 并发双写经 appendLock 串行 + CAS 两种拒写（前驱漂移 / 槽位被占）+ domain 未就绪直接冒泡 + put 失败抛错不降级。driver 侧 `grep logBuffer` 只剩文档性提及（CHANGELOG 与 ledger-writer 头注释的禁止条款），代码零引用 |
+| 6c | 每一次决策入链 | 🧪 | 见上一行（本轮新增） |
+| 7 | 历史 ledger 重建 | 🧪（只读侧 ✅） | 只读报告已实跑：可重建 **6 条 `FULL`** + 拒 1 条（`NO_VARIANT_ROW`）；测试 `ledger-rebuild.test.mjs` 27 + `bin/rebuild-ledger-history.test.mjs` 7。**`apply` 未执行**（R6 窗口仍开，但那是生产写入，需老板点头） |
+| 8 | 事件与 topic 登记 | ✅登记 / ❌生产事件 | `docs/event-topics.json` 含 `evolution.ledger.anchored`，`bin/verify-event-topics.mjs --json` → `failed:false`（9 case）；生产侧 R4 = 0 行，须等 #4 真锚定 |
+| 9 | 信任层级不夸大 | ✅ | bin「锚点最新行与链 head 一致 ⇒ 通过，且如实标 `ANCHOR_REMOTE_UNVERIFIED`」；`--anchor` 在无远端可比时输出该 note，Trust level 标 L1 |
+| 10 | 门禁脚本可独立运行 | ✅（本轮两个）| `verify-ledger-chain.mjs --json`、`anchor-ledger.mjs --json`（空链时输出 blocker `LEDGER_EMPTY` 而非假装锚定）、`verify-event-topics.mjs --json`、`verify-manifests.mjs` exit 0 全部本地实跑通过；零第三方依赖（只用 `node:*`） |
+
+**本轮测试总量（全绿，逐文件实跑）**：driver 181（ledger-writer 19 / smoke 42 / contract-manager 27 / predictor 46 / prediction-scoring 38 / goal-bridge 9）+ memory 164（151 + smoke 13）+ bin 66（verify-ledger-chain **24** / rebuild 7 / event-topics 9 / manifests 26）= **411**。
+
+**⚠️ §7.2 另三个门禁脚本本轮未交付**：`verify-prediction-lock.mjs`、`audit-growth-report.mjs`、`check-attribution-coverage.mjs` 在 `bin/` 下**不存在**。三者不在 §6.1 Sprint 22 交付清单内（分别属 Phase 0 预测锁定、Sprint 24 Growth Report、Sprint 23 归因），记为**后续 Sprint 的欠账**，⛔ 不得因本节标题写了四个脚本就报"门禁已齐"。
+
+**Sprint 22 收口状态一句话**：代码侧全部交付且可复跑（411 case 绿）；运行态交付为 **0**——ledger 不在运行槽、cron 未部署、链上 0 条、锚点 0 行。里程碑里"≥3 条 git 锚点 + 首条非重建条目入链并被锚定"**未达成**，且它不是编码任务：需要 (a) 部署到运行槽、(b) 决定是否先 `rebuild apply`、(c) 等 3 个周一。三者都要老板点头。
 
 ---
 
@@ -1602,8 +1755,15 @@ Sprint 22（Week 3-4）：Ledger 完整实现 + Git 锚定
     │         bin/anchor-ledger.mjs 保留为**只读预览**（不写存储、不 commit）
     ├── docs/evolution-ledger-anchor.md（含 Prev Anchor Commit 列，⛔ 无自引用列，§4.4.1）
     ├── evolution.ledger.anchored topic 命名 + **登记 docs/event-topics.json**（否则门禁 exit 1）
-    ├── 历史 ledger 重建脚本（≥5 条，标 reconstructed + evidenceCompleteness）
+    ├── 历史 ledger 重建：lib/ledger-rebuild.js（纯推导，唯一实现）
+    │         + lib/ledger-rebuild-sources.js（只读取数）+ 宿主方法 ledger.rebuild()
+    │         bin/rebuild-ledger-history.mjs 只读报告（≥5 条 + reconstructed + evidenceCompleteness）
     │         ⚠️ 时序硬约束：必须赶在首条实时条目入链**之前**跑（§4.3.5），否则只能追加尾部
+    ├── driver 决策入链：plugins/agint-evolution-driver/lib/ledger-writer.js
+    │         （buildLedgerEntry 纯函数 + writeDecision 落盘；⛔ 唯一出口是 agint.evolution.ledger.append）
+    │         入链点在**决策点**，REJECT/ABSTAIN 同样入；证据不全拒写并把 blocker 码可见化，
+    │         ⛔ 不造字段、不回写已入链条目（§4.3.4 实现回写 ①-⑥）
+    │         ⚠️ 本项一部署即永久关闭重建窗口 ⇒ 上线顺序必须先 rebuild apply（回写 ⑦）
     └── 门禁脚本**本地/cron 可跑通**；⛔ 「接入 evolution-audit.yml」本轮不验收
               （§0.3：仓库无 .github/，Phase 0 交付的是裸脚本；workflow 待真有 CI 时再接）
 
@@ -1743,13 +1903,13 @@ Phase 1 → Phase 2
 | 单元测试 | Merkle 批内树 + roll-up 根链（含奇数节点、单节点批、满批、跨批） | ≥10 case，`--entry` proof 由**独立验方**（不调写入代码路径）校验通过 |
 | 单元测试 | 死区判定 | τ_deadzone 边界值测试 |
 | 单元测试 | Ledger 幂等 + CAS 并发 | 同 contractId 重放 → 返回既有条目不新增；parentHash 与 head 不符 → 拒写 + 告警 |
-| 集成测试 | 完整进化 → 预测锁定 → 评估 → outcome 回填 → PQ 计算 → ledger **逐条同步**写入 → 锚定 | 端到端 1 次通过；⚠️ 断言链上**没有**经过 `EvolutionLogBuffer`（§4.3.4 纪律 2），代码审查 grep 为佐 |
+| 集成测试 | 完整进化 → 预测锁定 → 评估 → **policy 决策 → 写盘/校验/回滚 → ledger 逐条同步写入（入链点在决策点，含 REJECT/ABSTAIN）→ 锚定**；⚠️ 顺序按 §4.3.4 实现回写 ① 修正：outcome 回填与 PQ 是**读侧重算**，⛔ 不排在写入之前、也不回写进链 | 端到端 1 次通过；⚠️ 断言链上**没有**经过 `EvolutionLogBuffer`（§4.3.4 纪律 2），代码审查 grep 为佐 |
 | 集成测试 | 篡改检测（在测试副本上改 ledger） | 校验失败 + 告警 + 不自动修复 |
 | 集成测试 | **尾部删除 / `.bak-*` 回滚覆盖** | head 单调性 + Entry Count 检查失败（§4.1：生产目录现存 7 份手工副本，这是既成操作形态） |
 | 集成测试 | **seq 空洞** | 造洞（1,2,4）→ 判 `GAP_BEFORE` 并按篡改级告警；⛔ 不得出现"自动补占位条目" |
 | 集成测试 | **锚定前缀保持不误报** | 当周新增 0 / 2 / 5 条三种情况均不判断链，且都追加锚点行（§4.4.2 步骤 3） |
-| 集成测试 | **锚点文件 git 历史重放** | 测试副本上伪造一行锚点并 commit → `--anchors` 必须抓出（对照组：v1.0 的 git blame 方案在此恒绿） |
-| 回归测试 | 历史数据重建（event_bus + population + preimage → ≥5 份 Contract + ≥5 条 ledger） | outcome 完整率 ≥80%，标记 `reconstructed: true`；**且重建跑在首条实时条目入链之前**（§4.3.5） |
+| 集成测试 | **锚点文件 git 历史重放** | 测试副本上伪造一行锚点并 commit → `--anchors` 必须抓出（对照组：v1.0 的 git blame 方案在此恒绿）。✅ 2026-10-03 实装：用**临时 git 仓 + 把校验器复制进仓**（REPO_ROOT 即测试仓 ⇒ 跑的是同一份生产代码路径）加 5 case —— 正例（逐 commit 两行 exit 0）、`ANCHOR_ROW_UNREPLAYABLE`、`ANCHOR_ROW_REWRITTEN`（**同字节在 `--anchor` 下恒绿 = 那句对照组的可执行形式**）、`ANCHOR_ROWS_SHRANK`、`ANCHOR_ROWS_JUMPED`；该文件 19 → 24 case |
+| 回归测试 | 历史数据重建（event_bus + population + preimage → ≥5 条 ledger；⛔ **不重建 Contract**，理由见 §4.3.5 实现回写 ②） | 2026-10-03 实测：可重建 6 条全 `FULL` + 拒 1 条（`NO_VARIANT_ROW`，如实报缺不补值）；标记 `reconstructed: true`；**且重建跑在首条实时条目入链之前**（`apply()` 见实时条目即零写入） |
 | 契约测试 | **mock 复刻真实下游契约 + 红绿自证** | 继承教训 §3.5：故意弄坏必须变红；禁止固定返回 mock |
 | 验证测试 | Growth Report 防美化（删章节 / 造无证据建议） | fail-closed，不落盘半成品 |
 | 跨环境测试 | Ledger hash 在 Windows 与 CI ubuntu 上重算一致 | 同一 fixture 双向跑，hash 逐条相等（§6.3 风险 #3 的唯一真解） |
