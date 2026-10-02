@@ -30,7 +30,7 @@ dsh 改名或弃用这些包名时，**AGINT 必须跟着改** —— `node bin/
 
 ### 3. Cordis 协议
 
-34 个插件都是 Cordis Plugins，遵循：
+35 个挂载插件都是 Cordis Plugins（⚠️ 2026-10-03 按 `verify-manifests` 实测，原写 34），遵循：
 - `apply(ctx)` 注入 Service
 - `inject: ['service-name']` 声明硬依赖
 - `ctx.effect()` / `ctx.on()` / `ctx.setTimeout()`（用 disposer 包副作用）
@@ -76,7 +76,7 @@ agint-cron 监听 dsh 内部的 tick 事件（通过 `@deepseek-ai/cordis-plugin
 |---|---|---|
 | 沙盒执行 bwrap / Landlock / Seatbelt | dsh 选其一 | `agint-quality-sandbox` 复用 |
 | `tools/pre-execute` waterfall 拦截 | dsh 暴露 | `agint-rules` 监听 + `agint-quality-contract` 同名规则 |
-| 持久化域互斥 | dsh storage 域机制 | 34 个 storage 域严格互斥（每个插件独占一个 `agint_*` 域）|
+| 持久化域互斥 | dsh storage 域机制 | storage 域严格互斥（每个插件独占一个域，35 个挂载插件）。⚠️ 注意 `agint.memory` 的域是 `agint`（无 `_memory` 后缀），`agint_memory_provider` 属另一插件 |
 | Approval prompt（人类否决权） | dsh 询问机制 | `agint-quality-contract` L0 变更触发 |
 | `dsh_restart` 用户主动重启 | dsh 工具 | `agint-quality-policy` 变更后触发 |
 
@@ -99,7 +99,7 @@ cp -a ~/.dsh ~/.dsh.bak-$(date +%s)
 npm install -g @deepseek-ai/dsh@<精确版本>
 
 # 3. 真机冒烟
-dsh --dump-config          # 看 34 个插件与 preset 工具行是否都加载、零警告
+dsh --dump-config          # 看 35 个插件与 preset 工具行是否都加载、零警告
 dsh --profile headless "..."
 
 # 4. 接线门禁（静态八查 + 运行时证据）

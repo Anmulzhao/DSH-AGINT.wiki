@@ -6,7 +6,7 @@ AGINT = **AGI INTelligence**。把 dsh 当作 runtime，在它之上构建一套
 
 **仓库**：GitHub [Anmulzhao/DSH-AGINT](https://github.com/Anmulzhao/DSH-AGINT) ｜ 文档站位于本 Wiki。
 
-**当前状态**：**v0.8.6 已发（2026-09-27）** —— **自进化闭环首次端到端跑通** + 实体存在性门（`agint-evolution-driver` 真实链路全通，第二道幻觉闸拦死内容级编造）；事件总线 T2 切边期早已收官（A7 ✅ 已切且对账跑通 / A8 ✅ 已确认消费 / A1 ✅ 已切实为摘影子帽 / **A2 ⛔ 决议耦合豁免、永不切**）；**v0.8.5** 双提案落地 + `agint-ov-strategy` 上线 + 查 I 门禁。当前 **34 个 host 插件 / 24 个 preset 工具行 / 16 个 cron job** 就位。⚠️ v0.8.5 / v0.8.6 的修复版**需一次真实重启才算运行时生效**。[路线图](./路线图) ｜ [变更日志](./变更日志) ｜ [安装与使用](./安装与使用) ｜ [与 dsh 的关系](./与dsh的关系)
+**当前状态**：**v0.8.6 已发（2026-09-27）** —— **自进化闭环首次端到端跑通** + 实体存在性门（`agint-evolution-driver` 真实链路全通，第二道幻觉闸拦死内容级编造）；事件总线 T2 切边期早已收官（A7 ✅ 已切且对账跑通 / A8 ✅ 已确认消费 / A1 ✅ 已切实为摘影子帽 / **A2 ⛔ 决议耦合豁免、永不切**）；**v0.8.5** 双提案落地 + `agint-ov-strategy` 上线 + 查 I 门禁。当前 **35 个 host 插件 / 25 个 preset 工具行 / 21 个 cron job 声明**就位（⚠️ 2026-10-03 按 `verify-manifests` 实测订正，原写 34 / 24 / 16；仓库已发 v0.9.0）。⚠️ v0.8.5 / v0.8.6 的修复版**需一次真实重启才算运行时生效**。[路线图](./路线图) ｜ [变更日志](./变更日志) ｜ [安装与使用](./安装与使用) ｜ [与 dsh 的关系](./与dsh的关系)
 
 > 🧭 **为什么公开这些？** 这个 Wiki 不只是「文档站」。AGINT 的进化，不在于只公开**结论**，而在于公开**我们怎么走到的**——研究过程、设计取舍、复盘教训。把研究过程摊开，让它能被外部审视、被质疑、被迭代，**这本身就是一种自进化**：持续接受外部反馈，持续改进自身。所以这里既收录框架本体，也收录研究文档与复盘档案。
 
@@ -37,7 +37,7 @@ AGINT = **AGI INTelligence**。把 dsh 当作 runtime，在它之上构建一套
 | **进化记忆层**（区别于任务记忆，D-QAF 自动落点） | [自进化宪法 D-QAF 与 HARM](./自进化宪法-D-QAF与HARM) |
 | **运行时架构**（preset / plugin / patch / data 四层） | [架构](./架构) |
 | **与 dsh 的关系**（不 fork、user-patch + agent-preset 注入） | [与 dsh 的关系](./与dsh的关系) |
-| **插件目录**（34 个 Cordis 插件） | [插件目录](./插件目录) |
+| **插件目录**（⚠️ 该页写 34 个，已滞后，详见 [插件目录](./插件目录)） | [插件目录](./插件目录) |
 | **概念区分**（skill vs plugin、preset 对比、挂载通道、profiles） | [概念区分](./概念区分) |
 
 ## 文档地图
@@ -74,7 +74,7 @@ AGINT/
 ├── PHILOSOPHY.md           设计哲学
 ├── ROADMAP.md              进化路线
 ├── presets/                dsh agent-presets（agint / agint-blockchain / agint-investor）
-├── plugins/                34 个 Cordis 插件（含 evolution-driver / ov-strategy / search-tools 等；详见 [插件目录](./插件目录)）
+├── plugins/                35 个 Cordis 插件挂载（含 evolution-driver / ov-strategy 等；⚠️ 目录下共 40 个目录，其余 5 个非挂载单元；详见 [插件目录](./插件目录)）
 ├── profile-patches/        dsh user-patch 层
 ├── docs/                   正式设计文档 / 架构 / 插件契约
 ├── eval/                   评估集（19 个场景 / e2e）
