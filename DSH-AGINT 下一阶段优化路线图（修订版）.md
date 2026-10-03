@@ -45,7 +45,7 @@ DSH-AGINT 不以实现不可验证的"AGI"作为目标，而致力于构建：
 | 项 | 状态 | 实测证据 | 还差什么 |
 |---|---|---|---|
 | -1.1 取数口径统一 | ⚠️ 机制通、判据未达 | `evolution-reconcile` cron 已部署（cron 0.2.10，两槽）；2026-10-03 实跑 counts = eventBusCommitted 4 / populationVariants 7 / diskPreimages 6 / **mutatorCommits 0（`mutatorDegraded:true`）** | Success Criteria 要"三方对账**零差异**"，实测有差异；mutator 口径本身仍未修（列 driver v0.3.0 待办）|
-| -1.2 M1 首个存活技能 | ❌ 仍为 0 | `agint_skill_autocreate.releases` 5 行**全 ROLLED_BACK**（zero-usage 2 / skill-identity 3），最新一条 2026-09-18；candidates 42 / proposals 124 / task_patterns 227；name-gate 已在运行位（autocreate 0.5.3，`lib/name-gate.js`）| ① 观察窗 14→7 天**未见改动证据**（`lib/schema.js` 无 `observe_days` 类参数）② `skill-identity` 自动修复提案未做 ③ 09-18 后再没发出新技能 |
+| -1.2 M1 首个存活技能 | ❌ 仍为 0 | `agint_skill_autocreate.releases` 5 行**全 ROLLED_BACK**（zero-usage 2 / skill-identity 3），最新一条 2026-09-18；candidates 42 / proposals 124 / task_patterns 227；name-gate 已在运行位（autocreate 0.5.3，`lib/name-gate.js`）| ① 观察窗仍是默认 14 天（`lib/schema.js:286` `observation_period_days` 默认 14；`cordis.patch.yml` 未配该键，且它不在 `RUNTIME_CONFIG_KEYS` ⇒ 改它需重启）② `skill-identity` 自动修复提案未做 ③ 09-18 后再没发出新技能 |
 | -1.3 闭环 ≥4 周成功率 | ⏳ 2 期，等排期 | `evolution-cycle.lastRunAt = 2026-09-29T10:04Z`（AUTO_DEPLOY / reverted=false）；每周 Tue 07:00 ⇒ 第 3 期 **2026-10-06**，收口检查点 2026-10-27 不变 | 纯时间等待，代码变不出来 |
 | -1.4 多机路径环境化 | ⚠️ 剩一颗地雷 | 已入库：input-gateway 走 env（`DSH_PROJECT_ROOT` / `DSH_INPUT_GATEWAY_REPOS`）+ `bin/validate-env-config.mjs`。**未清**：`cordis.patch.yml:504` 仍提交 Windows 绝对路径 `repoRoot` | 方案 A 本机 override 已就位；剩麒麟机自身 override 值（需老板给）+ 双机重启窗口，然后才删入库行 |
 | -1.5 install.sh 覆盖同步 | ✅ 代码完成 / ⚠️ 双机未验 | `install/install.sh:401-411` PermissionError 退化覆盖式分支；`:442` 进程检测提示 | "安装后四门禁全绿"缺跨平台实装记录 —— **不确定**：本机没有留痕的安装验证 |
