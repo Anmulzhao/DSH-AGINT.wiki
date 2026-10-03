@@ -1,6 +1,7 @@
 # DSH-AGINT 下一阶段优化路线图（修订版）
 
 > **修订日期**：2026-10-02
+> **状态刷新**：2026-10-03 实测（见下方「完成情况快照」）—— 逐项标出代码态 / 运行态 / 数据态
 > **修订依据**：对原 `DSH-AGINT 下一阶段优化路线图.md` 的科学合理性审查 + 项目实际状态对齐（v0.9.0 / Sprint 17+）
 > **修订原则**：承认已有基础、补上运营缺口、砍掉已否决方向、按实际前置依赖排序
 
@@ -24,7 +25,110 @@ DSH-AGINT 不以实现不可验证的"AGI"作为目标，而致力于构建：
 
 ---
 
+# 完成情况快照（2026-10-03 实测）
+
+> **数据出处**：仓库 `git log` + `bin/` `docs/` 实盘、部署位 `package.json`、生产存储 `~/.dsh/storages/*.json`。探针脚本 = 工作区根目录 `_roadmap_status_probe_20261003.mjs`（只读，不入库）。
+> **判据口径**：三件事分开记，互不等价。
+> · 代码态 = 仓库里有实现。
+> · 运行态 = 部署位加载了这份实现。
+> · 数据态 = 生产存储里有真实行。
+> **版本基线**：AGINT v0.9.0。运行位 = 仓库 HEAD：`agint-evolution-driver 0.2.18` / `agint-evolution-memory 0.6.10` / `agint-cron 0.2.10`（两槽一致，2026-10-03 18:04 重启后）。
+
+## 一句话结论
+
+19 项交付物，**0 项完全达标**。分项：12 项代码或机制已到位、但数据为 0 或未验证 · 2 项判据未达（-1.2 存活技能 0、1.2 Growth Report 未做）· 2 项只能等（-1.3 排期、-1.6 拍板）· 3 项已改判或外部阻塞（0.3 CI、2.2 Bandit、3.2 市场）。
+卡点集中在两处：**非代码的等待项**（闭环期数、M1 存活技能、两项老板决策）和**数据积累**（Prediction→Outcome 0 条）。
+项目实际执行**没按路线图线性走**：代码产出已到 Phase 3，关口仍卡在 Phase -1/0。
+
+## Phase -1 — 运营健康度收口
+
+| 项 | 状态 | 实测证据 | 还差什么 |
+|---|---|---|---|
+| -1.1 取数口径统一 | ⚠️ 机制通、判据未达 | `evolution-reconcile` cron 已部署（cron 0.2.10，两槽）；2026-10-03 实跑 counts = eventBusCommitted 4 / populationVariants 7 / diskPreimages 6 / **mutatorCommits 0（`mutatorDegraded:true`）** | Success Criteria 要"三方对账**零差异**"，实测有差异；mutator 口径本身仍未修（列 driver v0.3.0 待办）|
+| -1.2 M1 首个存活技能 | ❌ 仍为 0 | `agint_skill_autocreate.releases` 5 行**全 ROLLED_BACK**（zero-usage 2 / skill-identity 3），最新一条 2026-09-18；candidates 42 / proposals 124 / task_patterns 227；name-gate 已在运行位（autocreate 0.5.3，`lib/name-gate.js`）| ① 观察窗 14→7 天**未见改动证据**（`lib/schema.js` 无 `observe_days` 类参数）② `skill-identity` 自动修复提案未做 ③ 09-18 后再没发出新技能 |
+| -1.3 闭环 ≥4 周成功率 | ⏳ 2 期，等排期 | `evolution-cycle.lastRunAt = 2026-09-29T10:04Z`（AUTO_DEPLOY / reverted=false）；每周 Tue 07:00 ⇒ 第 3 期 **2026-10-06**，收口检查点 2026-10-27 不变 | 纯时间等待，代码变不出来 |
+| -1.4 多机路径环境化 | ⚠️ 剩一颗地雷 | 已入库：input-gateway 走 env（`DSH_PROJECT_ROOT` / `DSH_INPUT_GATEWAY_REPOS`）+ `bin/validate-env-config.mjs`。**未清**：`cordis.patch.yml:504` 仍提交 Windows 绝对路径 `repoRoot` | 方案 A 本机 override 已就位；剩麒麟机自身 override 值（需老板给）+ 双机重启窗口，然后才删入库行 |
+| -1.5 install.sh 覆盖同步 | ✅ 代码完成 / ⚠️ 双机未验 | `install/install.sh:401-411` PermissionError 退化覆盖式分支；`:442` 进程检测提示 | "安装后四门禁全绿"缺跨平台实装记录 —— **不确定**：本机没有留痕的安装验证 |
+| -1.6 P2-3 子代理编排存废 | ⏳ 待拍板 | 无决策记录 | 依赖 dsh 官方团队功能 GA 后的覆盖面评估；需老板决策 |
+
+## Phase 0 — 验证体系形式化
+
+| 项 | 状态 | 实测证据 | 还差什么 |
+|---|---|---|---|
+| 0.1 Frozen Benchmark 三层隔离 | ⚠️ **机制落地，三层未建** | Sprint 19 已入库：判据层 `bin/lib/scenario-tier.mjs`（36 单测）+ 生成器 `--check`（真会红）+ sidecar `eval/tiers/agint-tiering.json`（123/123 单元带 visibility/labelAuthority，contentHash 变化 0 条）+ **读端门** `eval/scenarios/driver.js --tier`（默认只吃 EVOLUTION，sidecar 缺失 fail-closed exit 1）+ Frozen 防篡改表 `benchmark_frozen_set`（`frozen-set.js` 17 单测、`bin/anchor-frozen-set.mjs` 12 单测）| ① 三层物理目录未建 ② Frozen 集 **0 个单元**（首期 10 未分配、labelAuthority 全 UNSET）③ 生产 `benchmark_frozen_set` **0 行**（入账须走宿主方法，独立进程直写被 last-write-wins 覆盖）|
+| 0.2 Evolution Contract 文档化 | ⚠️ 规范+锁定链已接，台账空 | `docs/specs/evolution-contract-v1.md` + `.schema.json` + `bin/validate-contract-schema.mjs`（20 用例）；driver 0.2.14 起 `lib/prediction-locker.js` 在 `commitToRepo` **之前**锁预测（`index.js:369,826`）| 生产 `contract_locks` **0 行** ⇒ 无一把真锁；`docs/specs/INDEX.json` 判 **DESIGN**，不判 ACTIVE |
+| 0.3 CI/CD 进化流水线 | ⛔ **已改判，不建** | 实测 `.github/workflows/` **不存在** | 老板已决定不建 CI 流水线，改用本地门禁（`bin/check-l0-frozen.mjs` 接入 `bin/plugin-check.sh` 末尾阻断）。本节正文的 5 个 yml 已作废，须改写或标注为替代方案 |
+
+## Phase 1 — Evidence-Based Evolution
+
+| 项 | 状态 | 实测证据 | 还差什么 |
+|---|---|---|---|
+| 1.1 Prediction→Outcome Tracking（支点）| ⚠️ **仪器建全，读数为 0** | 三段已 commit+push+部署生效：1a 锁定（`9aeb48e`/`b50d737`/`000b329`，driver 0.2.14）；1b R1′ 改动面测试子集双态跑（`3d576b6`，0.2.15）+ §2.4.2 归档校验补 caller（`4f5dbb5`，0.2.16）；R2 技能金标门禁（`ac53444`+`bb1b71f`，0.2.17/0.2.18）。memory 0.6.10 有 `prediction_outcomes` 表；cron 0.2.10 有 `outcome-measure`（Tue 10:15）。R2 首批金标 36 条已签（`84f2cca`），基线 8/9 技能 100%、`github-push` 75% 老板拍"不动" | ① 生产 `prediction_outcomes` **0 行**、`contract_locks` **0 行** ② 链上 6 条全是 `reconstructed:true` 且 `references.preimagePath` 空 ⇒ **永久不可测**；`outcome-measure` 实跑 scanned 6 / counts {} ③ 首条真测量等 2026-10-06 cycle 实时入链 ④ Phase 2 前置"≥20 条"= 0 条 ⑤ 归因尚闭不到 git（driver 不 commit），`hypothesisLock` 无密码学绑定 |
+| 1.2 结构化 Growth Report | ❌ 未实施 | 仓内无 growth-report 生成器、无对应 cron job；只有 `docs/specs/evaluation-protocol-v1.md` 引用该概念 | 全部待做（依赖 1.1 出数）|
+| 1.3 Evolution Ledger（链式哈希）| ⚠️ 运行态已落，锚点 0 | Sprint 22 全套已部署：生产 `evolution_ledger` **6 条** `reconstructed:true`，seq 1-6 无洞，`verify-ledger-chain --full` = integrity ✓；`contract_locks` 表已由宿主建 | ① 里程碑"≥3 条 git 锚点"= **0 ANCHORED / 6 PENDING** ② `ledger-anchor` 上一次实跑报错 `agint.evolution.ledger.anchor not available`（该次在部署**之前**）；下次自动跑 = 周一 2026-10-05，部署后尚未复跑 ⇒ 是否已修**不确定** ③ `BATCH_OPEN 6/8` |
+| 1.4 12 存量 eval fail 归因 ≥80% | ⚠️ 已折算，standing 0% | 2026-09-09 手工 ops 报告（`docs/operations/eval-fail-attribution-20260909.md`）对当时 12-fail 队列做到 12/12=100% ⇒ G4 里程碑前置判定**已满足**（老板 2026-10-02 拍折算）| ① 那 12 条队列已修复消失；当前新 fail 队列**未归因**（standing 覆盖率 0%）② 生产 `agint_diagnosis.annotations` **0 行**、clusters 0、reports 37（全 annotationCount=0）—— annotate 纯 pull-based 无自动触发，已独立立项 A |
+
+## Phase 2 — Adaptive Evolution Engine
+
+| 项 | 状态 | 实测证据 | 还差什么 |
+|---|---|---|---|
+| 2.1 Memory Utility Evaluation | ⚠️ 勘探完成，实施未启 | 2026-10-02/03 实测：`agint-memory` 568 条但 **recalls 恒 0**（只 subscribe 不 publish）；真正被召回的是 OpenViking（`ov.recall.checked` 2327 条 / 注入率 14% / 188 session），但其载荷仅 `{injected,querySize,blockSize,error}` ⇒ **不能作 outcome 回填源**（无 memoryId、无 sessionId、traceId 零 join）| 交付物已拆两半：**检索质量半侧**可现在做（`recallMessage` 补一行 sessionId 埋点）；**outcome 半侧**阻塞。`recall_outcomes` 表、curriculum 记忆开/关对照实验均未建 |
+| 2.2 Mutation Strategy Learning | ⛔ 未启动 | `docs/specs/INDEX.json` pendingSpecs 判 **BLOCKED** | 硬前置：1.1 数据 ≥20 条（现 0 条）|
+| 2.3 Cross-Model Generalization | ⚠️ 准备中，协议 BLOCKED | Model A 取值判据已写进本节正文（活配置 > 兜底常量）；B/C 候选 `deepseek-official` / `deepseek-flash` 已在同一 `agent-default-model.models` 白名单 ⇒ Step 2 不必新接 provider；在制品：`agint-skill-autocreate` 0.6.0 技能模型归属（工作树 +512 行，**未 commit / 运行位仍 0.5.3**）| Model A 实际值未写进方案；无 baseline vs evolved 对照数据；依赖 dsh 官方"与模型共同进化"（S5）|
+
+## Phase 3 — Self-Improving Harness Ecosystem
+
+| 项 | 状态 | 实测证据 | 还差什么 |
+|---|---|---|---|
+| 3.1 Reproducible Evolution Package | ⚠️ R1 线可用，R2 不可达 | `bin/export-evolution-package.mjs`（19/19）+ `verify-evolution-package.mjs`（13/13，每例先篡改再断言红）；D1–D6 脱敏闸门、tar+gzip 定 mtime ⇒ 同输入同字节、逐文件 sha256 + Merkle root、包内外双路校验；端到端实跑产物 `packages/test-R1.tar.gz` 现存（gitignore，15 文件 / `INTEGRITY_VERIFIED` + `STRUCTURE_VERIFIED`，等级 R1 实算；跑记见 `docs/phase-3-parallel-plan-20261003.md` §0bis） | 01-code 只给 `preimage-manifest.json` 不给 `diff.patch`；02-contract 与 03-evaluation 分区未做（依赖 contract 挂载 + Frozen 结果）；`ledgerProofAvailable` 恒 false ⇒ **R2 不可达** |
+| 3.2 dsh 官方市场接入准备 | ⛔ Blocked（只做元数据与缺口清单）| 已完成可执行部分：`package.json` 元数据补全 + `bin/check-publish-safety.mjs`（13/13）+ `docs/specs/market-readiness-gaps.md`（B1–B8）；仓内**无** Registry 客户端/上传代码（符合 §4.4 验收项 6）| B1 `private:true` 保留未解；B2 官方市场未 GA；B3 无第二使用方；B4 无 SBOM/签名标准 —— 四项全是外部条件 |
+| 3.3 进化协议标准化 | ⚠️ 4 份已建，1 份缺 | `docs/specs/` 已有 `evolution-contract-v1.md`(+schema)、`benchmark-isolation-v1.md`、`evaluation-protocol-v1.md`、`evolution-package-v1.md`，加 `INDEX.json`、`compatibility-matrix.json`、`dependency-inventory.json` 与三道门禁（`build-spec-index` / `check-spec-consistency` / `check-spec-versioning`）| `evolution-ledger-v1.md` 未建（pendingSpecs）；四份规范全判 **DESIGN**，零 ACTIVE |
+
+## Phase 4 — Autonomous Research Agent
+
+研究备忘，**未进入执行计划**，与路线图定位一致。前置三项（Phase 3 收口 / 闭环 ≥50 期 / PQ 数据 ≥100 条）全为 0 或远未达。
+
+## 里程碑达成度
+
+| 里程碑 | 判据 | 实测 | 判定 |
+|---|---|---|---|
+| v0.10 | Phase -1 + Phase 0 全收口，闭环 ≥8 期 | -1.2 = 0 / -1.3 = 2 期 / 0.1 三层未建 / 0.2 零锁行 / 0.3 已改判 | ❌ 未达 |
+| v0.20 | Phase 1 全收口，PQ 数据 ≥20 条，首份 Growth Report，12 fail 归因 ≥80% | PQ 数据 0 条 / 1.2 未做 / 新队列覆盖率 0% | ❌ 未达 |
+| v0.50 | Phase 2 全收口，Bandit 跑 ≥8 周，Memory 首次淘汰，Cross-Model 首验 | 三项均未启动 | ❌ 远未达 |
+| v1.0 | Phase 3 全收口 + 协议 v1 发布 | 协议 4/5 建、导出包 R0–R1、市场 Blocked | ❌ 未达 |
+
+## Success Criteria 五维度（逐条实测）
+
+```
+Can it improve?            闭环成功率：2/2 期 AUTO_DEPLOY 且未回滚。样本太少，判「不成立」。
+Can it prove improvement?  PQ 校准评分：无数据（表 0 行）。fail 归因：旧队列折算 100%，新队列 0%。
+Can it rollback?           preimage：磁盘命中 6 条 ✓；Ledger 链校验 --full integrity ✓；git 锚点 0/6。
+Does improvement transfer? 跨模型 Δ：无数据，且 Model A 尚未锁定。
+Is it running reliably?    M1 存活 0 ❌；三方对账有差异（mutatorDegraded）❌；install 跨平台全绿 未验证 ⚠。
+```
+
+## 正文需订正的三处（本快照按实测覆盖）
+
+1. **0.1 现状行**：写的是 123 场景「118 PASS / 5 FAIL」（2026-10-02 口径）。2026-10-03 实测 `--tier=ALL` = 123 单元 / **117 passed / 6 failed**。
+2. **-1.2 交付行**：写「name-gate 已补（v0.5.4+）」。运行位实为 **0.5.3**，`lib/name-gate.js` 在其中已存在并生效。版本号来源**不确定**。
+3. **-1.3 时间线**：写第 3 期 10-07。cron 排期为每周 Tue 07:00 ⇒ 第 3 期 = **2026-10-06**。
+
+## 下一步（按解锁成本排序）
+
+1. 等 2026-10-06 evolution-cycle 真跑：出第一条实时链上条目 ⇒ 同时解锁 0.2 首把锁、1.1 首个 actualDelta、-1.3 第 3 期计数。
+2. 等 2026-10-05 周一 `ledger-anchor` 复跑：确认部署后报错是否消失 ⇒ 再判 1.3 锚点里程碑（需 3 个周一）。
+3. 分配 Frozen 首期 10 个单元并入账 `benchmark_frozen_set` ⇒ 0.1 从"机制"变"三层"。
+4. `recallMessage` 补 sessionId 一行埋点 ⇒ 解锁 2.1 检索质量半侧（成本最低的数据项）。
+5. 给 -1.5 补一次双机安装实跑留痕 ⇒ 关闭 Operational Health 第三条。
+6. 请老板拍两件事：-1.6 P2-3 存废、0.3 CI 是否正式除名（本节已标 ⛔）。
+7. mutator 口径修复排进 driver v0.3.0 ⇒ 关闭 -1.1 的"零差异"判据。
+
+---
+
+
 # Phase -1 — 运营健康度收口（阻塞项）
+
+> **实况（2026-10-03 实测）**：-1.1 对账能跑但三方仍有差异（mutator 口径未修）· -1.2 存活技能 0 · -1.3 2 期 / 收口点 10-27 · -1.4 剩 `repoRoot` 入库这颗雷 · -1.5 代码完成、双机安装未验 · -1.6 待老板拍板。逐项见「完成情况快照」。
 
 ## Goal
 
@@ -171,6 +275,8 @@ if (dst 被占用) {
 
 # Phase 0 — 验证体系形式化与补强
 
+> **实况（2026-10-03 实测）**：0.1 判据层+读端门+防篡改表已落地，但三层目录未建、Frozen 集 0 单元、生产 `benchmark_frozen_set` 0 行 · 0.2 schema 与预测锁定链已接，`contract_locks` 0 行 · 0.3 ⛔ **已改判**：老板决定不建 GitHub Actions，改用本地门禁。详见「完成情况快照」。
+
 ## Goal
 
 把 v0.8.6~v0.9.0 已经跑通的验证能力，形式化为可审计、可复现的标准体系。
@@ -259,6 +365,10 @@ Frozen Test Set（约 12 个场景）
 
 ### 3. CI/CD 进化流水线补全
 
+> ⛔ **2026-10-03 状态：本节已改判，不执行。** 老板决定不建 CI 流水线。实测 `.github/workflows/` 不存在。
+> 替代方案已落地为**本地门禁**：`node bin/check-l0-frozen.mjs`（违例 exit 1）接在 `bin/plugin-check.sh` 末尾阻断，另加 `check-wiring` / `check-dsh-compat` / `check-spec-*` 三道。
+> 已知边界：绕过本地检查直接 push 不会被拦。下面 5 个 yml 保留作历史记录，不再实施。
+
 **现状**：有 `check-l0-frozen` / `check-wiring` / `check-dsh-compat` 等本地门禁，但没有 GitHub Actions 完整流水线。
 
 **交付**：
@@ -276,6 +386,8 @@ evolution-audit.yml    ← Evolution Contract 完整性校验（新增）
 ---
 
 # Phase 1 — Evidence-Based Evolution（增量建设）
+
+> **实况（2026-10-03 实测）**：1.1 三台仪器（锁定 / R1′ 改动面双态 / R2 技能金标）全部代码+部署生效，生产读数 **0 条** —— 首条真测量等 2026-10-06 cycle 入链 · 1.2 未实施 · 1.3 链上 6 条 reconstructed、git 锚点 0/6 · 1.4 旧 12-fail 队列折算 100% 已满足 G4 前置，新队列覆盖率 0%。详见「完成情况快照」。
 
 ## Goal
 
@@ -394,6 +506,8 @@ GEN-004 (hash: f1a3..., parent: d4e8, rollback_of: b7c1)
 
 # Phase 2 — Adaptive Evolution Engine
 
+> **实况（2026-10-03 实测）**：2.1 勘探完成并拆成两半（检索质量半侧可现在做 / outcome 半侧阻塞：`agint-memory` recalls 恒 0，OV 载荷无 memoryId）· 2.2 未启动，硬前置「PQ 数据 ≥20 条」现值 0 · 2.3 准备中（B/C 候选已在同一模型白名单；技能模型归属 0.6.0 在制品未 commit），协议判 BLOCKED。详见「完成情况快照」。
+
 ## Goal
 
 从"自动修改"升级为"智能搜索"——让系统学会"哪些修改更有效"。
@@ -498,6 +612,8 @@ Step 3: 在 Frozen Test Set 上评估：
 ---
 
 # Phase 3 — Self-Improving Harness Ecosystem（修订版）
+
+> **实况（2026-10-03 实测）**：3.1 导出包 R1 线端到端可用（内外双路 `INTEGRITY_VERIFIED`），`ledgerProofAvailable` 恒 false ⇒ R2 不可达 · 3.2 Blocked（B1 `private:true` / B2 市场未 GA / B3 无第二使用方 / B4 无 SBOM 标准），已完成元数据补全与 B1–B8 缺口清单 · 3.3 规范 4 份已建 + 三道门禁，`evolution-ledger-v1.md` 未建，全判 DESIGN。详见「完成情况快照」。
 
 ## Goal
 
@@ -648,42 +764,48 @@ Publish Result（发布可复现的进化报告）
 
 ## 执行优先级（按实际依赖链排序）
 
+> **标注口径（2026-10-03 实测）**：✅ 做完且跑通 · ⚠️ 代码/机制到位、数据为 0 或未验证 · ❌ 未实施 · ⏳ 等时间或等老板拍板 · ⛔ 已改判或外部阻塞。
+
 ```
 Phase -1（最高优先级，阻塞项）：
-  -1.1 闭环取数口径统一
-  -1.2 M1 首个存活技能
-  -1.3 闭环 ≥4 周成功率
-  -1.4 多机路径环境化
-  -1.5 install.sh 覆盖同步
-  -1.6 P2-3 存废拍板
+  -1.1 闭环取数口径统一        ⚠️ 对账能跑，三方仍有差异（mutator 口径未修）
+  -1.2 M1 首个存活技能          ❌ 存活 0（5 条全回滚，最新一条 09-18）
+  -1.3 闭环 ≥4 周成功率         ⏳ 2 期，第 3 期 2026-10-06，收口点 10-27
+  -1.4 多机路径环境化           ⚠️ 剩 driver repoRoot 入库（卡麒麟机值 + 双机重启窗口）
+  -1.5 install.sh 覆盖同步      ⚠️ 代码入库，跨平台安装未实跑验证
+  -1.6 P2-3 存废拍板            ⏳ 等老板决策
 
 Phase 0（次高，形式化已有能力）：
-  0.1 Frozen Benchmark 三层隔离
-  0.2 Evolution Contract 文档化
-  0.3 CI/CD 流水线补全
+  0.1 Frozen Benchmark 三层隔离  ⚠️ 判据层/读端门/防篡改表已落地，三层目录与 Frozen 集未建
+  0.2 Evolution Contract 文档化  ⚠️ schema + 预测锁定链接好，contract_locks 0 行
+  0.3 CI/CD 流水线补全           ⛔ 已改判不建，替代为本地门禁
 
 Phase 1（增量建设，最高增量价值）：
-  1.1 Prediction→Outcome Tracking ← 整条路线图的"支点"交付物
-  1.2 结构化 Growth Report
-  1.3 Evolution Ledger
-  1.4 12 存量 fail 归因
+  1.1 Prediction→Outcome Tracking ⚠️ 三台仪器已生效，prediction_outcomes 0 行 ← 支点，读数等首个实时条目
+  1.2 结构化 Growth Report        ❌ 未实施（依赖 1.1 出数）
+  1.3 Evolution Ledger            ⚠️ 链上 6 条 reconstructed，git 锚点 0/6（anchor job 部署后未复跑）
+  1.4 12 存量 fail 归因           ⚠️ 旧队列折算 100%（G4 前置已满足），新队列 0%，diagnosis annotations 0
 
 Phase 2（智能搜索，依赖 Phase 1 数据）：
-  2.1 Memory Utility Evaluation
-  2.2 Mutation Strategy Learning
-  2.3 Cross-Model Generalization
+  2.1 Memory Utility Evaluation   ⚠️ 勘探完成拆两半：检索半侧可做 / outcome 半侧阻塞
+  2.2 Mutation Strategy Learning  ⛔ 未启动（前置 PQ ≥20 条 = 0）
+  2.3 Cross-Model Generalization  ⚠️ 准备中，协议 BLOCKED
 
 Phase 3（生态，依赖 dsh 官方市场 GA）：
-  3.1 Reproducible Evolution Package
-  3.2 dsh 官方市场接入
-  3.3 进化协议标准化
+  3.1 Reproducible Evolution Package ⚠️ R1 线可用，R2 不可达
+  3.2 dsh 官方市场接入            ⛔ Blocked（B1–B4 全外部）
+  3.3 进化协议标准化              ⚠️ 4/5 份已建，全判 DESIGN
 
 Phase 4（研究备忘，不进入执行计划）
 ```
 
+**最短解锁路径（实测判读，2026-10-03）**：一次 evolution-cycle 真跑同时推动 -1.3（第 3 期计数）、0.2（第一把锁）、1.1（首个 actualDelta）、1.3（第一条可锚定的实时条目）四件事。这是当前性价比最高的一步，且不需要写代码。
+
 ---
 
 # Success Criteria（修订版）
+
+> **实测（2026-10-03）**：五维度里只有 Evolution Safety 的 preimage + 链校验两条已过；其余全部未达或无数据。逐条读数见「完成情况快照 → Success Criteria」。
 
 未来版本不以"拥有多少插件"作为核心指标，改为：
 
@@ -728,6 +850,8 @@ Is it running reliably?
 ---
 
 # Target Milestones（修订版）
+
+> **实测（2026-10-03）**：v0.10 / v0.20 / v0.50 / v1.0 **四个里程碑全部未达**。逐项差距见「完成情况快照 → 里程碑达成度」。
 
 ## v0.10 — Scientific Evolution Foundation
 
