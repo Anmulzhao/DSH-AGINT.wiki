@@ -36,7 +36,7 @@ DSH-AGINT 不以实现不可验证的"AGI"作为目标，而致力于构建：
 
 ## 一句话结论
 
-19 项交付物，**0 项完全达标**。分项：12 项代码或机制已到位、但数据为 0 或未验证 · 2 项判据未达（-1.2 存活技能 0、1.2 Growth Report 未做）· 2 项只能等（-1.3 排期、-1.6 拍板）· 3 项已改判或外部阻塞（0.3 CI、2.2 Bandit、3.2 市场）。
+19 项交付物，**0 项完全达标**。分项：12 项代码或机制已到位、但数据为 0 或未验证 · 2 项判据未达（-1.2 存活技能 0、1.2 Growth Report 未做）· 1 项只能等（-1.3 排期）· 4 项已改判、外部阻塞或已拍板（-1.6 P2-3 砍 [2026-10-03]、0.3 CI、2.2 Bandit、3.2 市场）。
 卡点集中在两处：**非代码的等待项**（闭环期数、M1 存活技能、两项老板决策）和**数据积累**（Prediction→Outcome 0 条）。
 项目实际执行**没按路线图线性走**：代码产出已到 Phase 3，关口仍卡在 Phase -1/0。
 
@@ -49,7 +49,7 @@ DSH-AGINT 不以实现不可验证的"AGI"作为目标，而致力于构建：
 | -1.3 闭环 ≥4 周成功率 | ⏳ 2 期，等排期 | `evolution-cycle.lastRunAt = 2026-09-29T10:04Z`（AUTO_DEPLOY / reverted=false）；每周 Tue 07:00 ⇒ 第 3 期 **2026-10-06**，收口检查点 2026-10-27 不变 | 纯时间等待，代码变不出来 |
 | -1.4 多机路径环境化 | ⚠️ 剩一颗地雷 | 已入库：input-gateway 走 env（`DSH_PROJECT_ROOT` / `DSH_INPUT_GATEWAY_REPOS`）+ `bin/validate-env-config.mjs`。**未清**：`cordis.patch.yml:504` 仍提交 Windows 绝对路径 `repoRoot` | 方案 A 本机 override 已就位；剩麒麟机自身 override 值（需老板给）+ 双机重启窗口，然后才删入库行 |
 | -1.5 install.sh 覆盖同步 | ✅ 代码完成 / ⚠️ 双机未验 | `install/install.sh:401-411` PermissionError 退化覆盖式分支；`:442` 进程检测提示 | "安装后四门禁全绿"缺跨平台实装记录 —— **不确定**：本机没有留痕的安装验证 |
-| -1.6 P2-3 子代理编排存废 | ⏳ 待拍板 | 无决策记录 | 依赖 dsh 官方团队功能 GA 后的覆盖面评估；需老板决策 |
+| -1.6 P2-3 子代理编排存废 | ✅ 已砍（2026-10-03 老板拍板） | 决策记录见 §6 | 依据：dsh 官方 Agent Teams（实验性，未 GA）已覆盖 teammate 并行 / 任务 DAG / 等待中断 / mailbox 主体；设计稿保留作历史 |
 
 ## Phase 0 — 验证体系形式化
 
@@ -120,7 +120,7 @@ Is it running reliably?    M1 存活 0 ❌；三方对账有差异（mutatorDegr
 3. 分配 Frozen 首期 10 个单元并入账 `benchmark_frozen_set` ⇒ 0.1 从"机制"变"三层"。
 4. `recallMessage` 补 sessionId 一行埋点 ⇒ 解锁 2.1 检索质量半侧（成本最低的数据项）。
 5. 给 -1.5 补一次双机安装实跑留痕 ⇒ 关闭 Operational Health 第三条。
-6. 请老板拍两件事：-1.6 P2-3 存废、0.3 CI 是否正式除名（本节已标 ⛔）。
+6. ~~请老板拍两件事：-1.6 P2-3 存废、0.3 CI 是否正式除名（本节已标 ⛔）。~~ 2026-10-03 已拍：P2-3 **直接砍掉**（见 §6）；0.3 **保留历史记录**（5 个 yml 不改不删）。
 7. mutator 口径修复排进 driver v0.3.0 ⇒ 关闭 -1.1 的"零差异"判据。
 
 ---
@@ -270,6 +270,8 @@ if (dst 被占用) {
 - 评估 dsh 官方团队功能覆盖面（待官方 GA 后）
 - 列出 P2-3 中"dsh 不做的部分"（候选：进化任务专属的派活策略与产出校验）
 - **决策点**：若主体被官方覆盖 → 砍掉；若有独立增量 → 缩减范围后实施
+
+**✅ 决策记录（2026-10-03 老板拍板：直接砍掉）**：实测 dsh 官方 Agent Teams（dsh 仓库 `docs/subsystems/agent-team.md`，实验性、未 GA、默认禁用需显式启用）已覆盖——teammate 并行（`spawnTeammate`/`listMembers`）、共享任务 DAG（`blockedBy` 依赖 + CAS revision + writeScopes）、等待/中断（`waitForChange`/`interrupt`）、持久 mailbox（`sendMessage`）。P2-3 独有增量候选（心跳+stale 检测、工作树隔离、进化派活策略与产出校验）暂不单独立项。P2-3 不再实施；[设计-P2-3-进化任务子代理编排增强](./设计-P2-3-进化任务子代理编排增强.md) 保留作历史记录。
 
 ---
 
@@ -593,6 +595,9 @@ Step 1: 在 Model A 上完成进化。**Model A 必须先锁定并记录时点**
           `$DSH_HOME/settings.yaml.imported` 是 09-21 的**导入快照，已过期**（仍写 `MiniMax-M3`），不可当现状。
           AGINT 侧是运行时解析、不硬编码 provider/model ⇒ 换模型不需要改 AGINT 代码，
           但本判据要成立，必须在跑 Step 1 前把 Model A 的实际值写进本节。
+       ✅ **Model A 已锁定（2026-10-03 实测）**：宿主活配置 `agent-default-model`（`profiles/web/cordis.patch.yml:143-147`）
+          = `minimax-cn` / `MiniMax-M3.1-Flash-Preview`，与 AGINT 兜底常量（`lib/index.js:105-108`）当前一致 ⇒ 判据成立。
+          下次更换默认模型时，在此行更新实际值并记录时点。
        · **Model B/C 现成候选**：`deepseek-official` / `deepseek-flash` 已在同一份 patch 的
          `agent-default-model.models` 白名单里（与 minimax-cn 并列，2026-10-03 实测）⇒ Step 2 不必新接 provider。
 Step 2: 将进化结果部署到 Model B / Model C
@@ -773,7 +778,7 @@ Phase -1（最高优先级，阻塞项）：
   -1.3 闭环 ≥4 周成功率         ⏳ 2 期，第 3 期 2026-10-06，收口点 10-27
   -1.4 多机路径环境化           ⚠️ 剩 driver repoRoot 入库（卡麒麟机值 + 双机重启窗口）
   -1.5 install.sh 覆盖同步      ⚠️ 代码入库，跨平台安装未实跑验证
-  -1.6 P2-3 存废拍板            ⏳ 等老板决策
+  -1.6 P2-3 存废拍板            ✅ 已砍（2026-10-03 老板拍板，见 §6）
 
 Phase 0（次高，形式化已有能力）：
   0.1 Frozen Benchmark 三层隔离  ⚠️ 判据层/读端门/防篡改表已落地，三层目录与 Frozen 集未建
