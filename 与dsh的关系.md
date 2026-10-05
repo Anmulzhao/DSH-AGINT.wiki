@@ -39,7 +39,7 @@ dsh loader 解析 plugin 文件（`./plugins/agint-memory/lib/index.js`），调
 
 ### 4. Tool 注册
 
-model 面的工具通过在 preset 里写 `id: agint-*-tools` + `name: ../../plugins/agint-*/lib/tools.js` 注册（当前 **24 条**）；该文件 `apply()` 把 `agint.*` Service 转写成 `Tool` 描述挂到 model 工具目录。少数（如 `agint-tool-stats` 的 `tool_stats_summary`）由插件自己直接注册，不走 preset。
+model 面的工具通过在 preset 里写 `id: agint-*-tools` + `name: ../../plugins/agint-*/lib/tools.js` 注册（当前 **25 条**，判据 = 仓库 `AGENTS.md` 文末 LOCAL-STATE 自动块，勿手算）；该文件 `apply()` 把 `agint.*` Service 转写成 `Tool` 描述挂到 model 工具目录。少数（如 `agint-tool-stats` 的 `tool_stats_summary`）由插件自己直接注册，不走 preset。
 
 ⚠️ 工具行的相对路径走的是**老路径口径**（指向兼容镜像位 `profiles/web/plugins/`），而服务插件已从 bundle 位加载 —— 所以 `install.sh` 对两个位置**双目标同步**，`bin/check-wiring.mjs` 的**查 E** 专守这份一致性：两份分叉就是两个模块实例、模块级状态不共享，**且不报错**。
 
@@ -57,7 +57,17 @@ node bin/check-wiring.mjs                         # 查 D：声明了域但 stor
 
 ### 6. cron tick
 
-agint-cron 监听 dsh 内部的 tick 事件（通过 `@deepseek-ai/cordis-plugin-timer`），把内置 job 注册进去。
+agint-cron 监听 dsh 内部的 tick 事件（通过 `@deepseek-ai/cordis-plugin-timer`），把内置 job 注册进去。当前 **25 个 job** 声明。
+
+### 7. 浏览器半区（v0.11.0 新增，`agint-restart` 0.9.0）
+
+插件可以**同时**有 node 半区与浏览器半区。`agint-restart` 新增 `lib/client.js`（声明 `dsh.client` platform=web + `exports./client`），在 `conversation.composer.dock` 挂两个两段式确认按钮，点击变成 `/restart-dsh` / `/stop-dsh` 两条命令的 draft，经 composer 自身的 InputActions（`setDraft` + `submit`）提交 ⇒ **零 RPC、零新增网络暴露面**。`manifest.kind` 相应由 `host` 改 `both`。
+
+⛔ **刻意弃用的方案**：第三方插件自建 loopback HTTP 网关。同一宿主进程内已有 `commands` 服务，走它零新增暴露面；且护栏拒绝理由（冷却 / 熔断 / 单在途）会回到会话里 —— `fetch` 拿到 202 只知「被受理」，不知最后成没成。
+
+⚠️ **`optionalInject` 是死声明**（2026-10-05 取证）：`registry.ts:330` 只 `Inject.resolve(plugin.inject)` —— dsh + cordis 全仓 grep **零命中**。仓库里 6 个插件都这么写（family-panel / input-gateway / mascot / quality-sandbox / trajectory / quality-eval），**除已坐实的 input-gateway 外，另 5 处可能也在裸奔**。软依赖要写在函数体内延迟解析。
+
+⚠️ **patch 里的书写顺序 ≠ 执行顺序**：`vendor/loader/src/config/group.ts:56` 是 `await Promise.all(...)` 并行 apply ⇒「把 event-bus 写在前面就能保证先 provide」是错的。
 
 ## 我们没碰 dsh 什么
 
@@ -76,11 +86,12 @@ agint-cron 监听 dsh 内部的 tick 事件（通过 `@deepseek-ai/cordis-plugin
 |---|---|---|
 | 沙盒执行 bwrap / Landlock / Seatbelt | dsh 选其一 | `agint-quality-sandbox` 复用 |
 | `tools/pre-execute` waterfall 拦截 | dsh 暴露 | `agint-rules` 监听 + `agint-quality-contract` 同名规则 |
-| 持久化域互斥 | dsh storage 域机制 | storage 域严格互斥（每个插件独占一个域，35 个挂载插件）。⚠️ 注意 `agint.memory` 的域是 `agint`（无 `_memory` 后缀），`agint_memory_provider` 属另一插件 |
+| 持久化域互斥 | dsh storage 域机制 | storage 域严格互斥（每个插件独占一个域，38 个插件目录）。⚠️ 注意 `agint.memory` 的域是 `agint`（无 `_memory` 后缀），`agint_memory_provider` 属另一插件 |
 | Approval prompt（人类否决权） | dsh 询问机制 | `agint-quality-contract` L0 变更触发 |
 | `dsh_restart` 用户主动重启 | dsh 工具 | `agint-quality-policy` 变更后触发 |
 
 **关键不变量**：
+- ⛔ **cordis 只把 `inject` 数组里声明过的服务接到 ctx 上**（2026-10-05 血证）：`agint-restart` 0.9.0 上线第一天 `inject` 漏了 `commands` ⇒ `ctx.get('commands')` 返回 null ⇒ 两条命令**静默不注册**。症状极隐蔽：slot 显示 `active: true`、按钮渲染正常，但 `/restart-dsh` 作为**普通用户消息发给了模型**。已加回归防线。**新增 `ctx.get(...)` 时必须同步核对 `inject` 声明。**
 - `agint-quality-eval` 不评估自己（递归陷阱由 dsh 进程边界兜底）
 - `agint-quality-contract` L0 字段变更 → 人类否决权 + 不能单独部署（必须发 major 版本）
 - 任何 plugin 修改 `agint_quality` 相关代码 → 触发 `agint-rules` 中 `bash-edit-quality-core` 规则（deny）
@@ -99,7 +110,7 @@ cp -a ~/.dsh ~/.dsh.bak-$(date +%s)
 npm install -g @deepseek-ai/dsh@<精确版本>
 
 # 3. 真机冒烟
-dsh --dump-config          # 看 35 个插件与 preset 工具行是否都加载、零警告
+dsh --dump-config          # 看 35 条挂载声明的插件与 25 条 preset 工具行是否都加载、零警告
 dsh --profile headless "..."
 
 # 4. 接线门禁（静态八查 + 运行时证据）
