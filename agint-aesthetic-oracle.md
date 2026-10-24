@@ -1,8 +1,8 @@
-# 美的神谕层 · 技术方案 v2.4
+# 美的神谕层 · 技术方案 v2.5
 
 > AGINT 系统的"美"如何主动存在。
 
-**状态**：v2.4 · LLM 增强档已落定并**默认拉满**（老板 2026-10-13 追加拍板：**尽量用 LLM**；评分链路仍永久零 LLM）；v2.3 的语义修复（P0×3 + P1×4 + P2）与方案 C 架构维持不变  
+**状态**：v2.5 · LLM 输出层**无降级**（老板 2026-10-25 拍板：**不准 LLM 降级，都要用 LLM**；评分链路仍永久零 LLM）。LLM 失败 = 本轮广播失败（落 error + 告警 + 调度重试），不再回落模板；v2.3 的语义修复（P0×3 + P1×4 + P2）与方案 C 架构维持不变  
 **创立日期**：2026-09-27  
 **版本谱系**：
 
@@ -11,6 +11,7 @@
 - v2.3 — 语义修复 + 架构切换：噪声比剔除门禁拒绝（语义倒挂修正）、回滚条件解耦（不再杀信使）、activity 排除自身日志（观察者污染修正）、Q1 逻辑洞修复、冗余度分域合并、"只读"改"两张白名单写表"、全部示例换真实数据、架构从"独立直连 8 API"改为"消费 metrics 的薄评论员"
 - **v2.4 — LLM 增强档（默认启用）**：新增 §8.1 三级接入点（Q3 措辞 / Q2 深挖 / weekly 正文），评分链路永久零 LLM；§7 预算表加 LLM 行；§9.5 新增"LLM 不越界"红线；附录 A/B 同步
 - **v2.4.1 — 2026-10-13 表述与预算校准**：老板拍板「尽量用 LLM」→ §8.1 由「可选增量」改为**默认启用、尽量使用**；§7 性能预算按生产实测重写（承认 L1 同步阻塞、承认每日有 token）；AC-21/22 追加。无行为变更
+- **v2.5 — 2026-10-25 无 LLM 降级**：老板拍板「不准 LLM 降级，都要用 LLM」。修复宿主 `subagents.start`→`startActivation` 契约漂移；删除 off/l1/l1l2 分档与 heuristic-degraded 回退；LLM 失败中止广播；stale 缓存也走 LLM；weekly 先完成 L3 再写提案。AC-16/17/20/22 改写，新增 AC-23/24
 
 **评审依据**：`agint-aesthetic-oracle-评审报告-2026-09-27.md`（P0/P1 清单）、`agint-metrics-扩展架构论证-2026-09-27.md`（方案 A/B/C/D 权衡，结论 C）
 
@@ -332,9 +333,9 @@ aesthetic_score = 100
 ### 7.3 同步阻塞的兜底（为什么可以接受 60 秒）
 
 1. **不超 cron 窗口**：oracle-daily 09:00 触发，下一个 job 在 04:00 之后，无挤压。
-2. **失败不阻断**：L1 降级返回模板原文，广播照发（`llm-enhance.js:176` fallback + AC-17）。
-3. **超时硬闸**：`L1_TIMEOUT_MS = 60_000`（2026-10-05 由 10s 提到 60s，因 daily 连续越线降级）。
-4. **可一键关**：`AGINT_AESTHETIC_ORACLE_LLM=off` 秒级回落到 ≤ 3 秒的模板档。
+2. **失败即中止**（v2.5）：L1/L2/L3 失败抛 `OracleLlmError`，本轮不发布；落 `outcome=error` + `oracle.alert`，由调度重试。不再有「降级照发模板」。
+3. **超时硬闸**：`L1/L2/L3_TIMEOUT_MS = 60_000`（2026-10-05 由 10s 提到 60s；v2.5 增加 `Promise.race`，超时必返回并 dispose）。
+4. **可整插件关**：config `enabled:false` / env `AGINT_AESTHETIC_ORACLE=off` ⇒ 不 provide 服务、cron soft-skip。**不再有 LLM 分档开关**（v2.5 删除）。
 
 错峰事实修正：v2.2 称"09:00/21:00/10:00 都是非整点"——三个**都是整点**，但与现有 15 个 job 的时刻均不冲突（现有最晚为周日 07:00 skill-graph），错峰成立，表述修正。
 
@@ -395,27 +396,28 @@ aesthetic_score = 100
 - [ ] **AC-13**（改写）：总分单日跳变 ≤ 30 分且**触发时必有 `oracle.alert` 可追溯**（v2.2 只说告警没说通道）
 - [ ] **AC-15（新增）**：7 天内发生 ≥ 1 次真实"系统丑"（如 redundancy 超阈）时，神谕层照常播报且**未被任何自动机制回滚**——验证"杀信使" bug 已死
 
-### Day 8-10：LLM 增强档（⭐ 默认启用、尽量使用）
+### Day 8-10：LLM 增强档（⭐ 必须使用、无降级）
 
 > **前提**：Day 0-7 全部验收通过、首周基线已建立（已于 2026-10-04 达成，基线 75.4143）。
-> **2026-10-13 老板追加拍板：「尽量用 LLM」**——本节由 v2.4 的「可选增量」升为
-> **默认启用、尽量使用**。评分链路零 LLM 的红线不变，评论员输出层一律优先走 LLM。
+> **2026-10-13 老板拍板「尽量用 LLM」→ 2026-10-25 加严为「不准 LLM 降级，都要用 LLM」**。
+> 评分链路零 LLM 的红线不变；评论员输出层（L1/L2/L3）一律走 LLM，失败就中止本轮广播，
+> **不回落模板、不发布 `heuristic-degraded`**。
 >
-> ⚠️ 这不意味"无脑全开"：**该关的时候必须关**——advice 为 `NO_ADVICE`（「本日无可执行
-> 建议」）时跳过 L1，不让模型把「没有建议」润色成一条编造的建议（`index.js:509` 已实现）。
+> ⚠️ 内容闸门不是降级：advice 为 `NO_ADVICE`（「本日无可执行建议」）时跳过 L1，
+> 不让模型把「没有建议」润色成一条编造的建议；无 auditIds 跳过 L2、无新提案跳过 L3 同理。
 
 **一句话定位：LLM 进的是「评论员怎么说话」，不是「仪表怎么读数」。**
 
 `aesthetic_score` 与四个派生指标（noise / confidence / redundancy / bloat）**一个字节都不碰**。
 一旦 LLM 进了评分链路，52.4 这个数字就不可复算、不可审计、不可回归——§1.1「科学合理」与 §9.4「仪表归仪表」两条根基同时塌掉。
 
-#### 8.1.1 三个接入点（按风险从低到高递进，每级独立可关）
+#### 8.1.1 三个接入点（按风险从低到高递进）
 
-| 级别 | 接入点 | LLM 干什么 | LLM **不**干什么 | 失败降级 |
+| 级别 | 接入点 | LLM 干什么 | LLM **不**干什么 | 失败处理（v2.5） |
 |---|---|---|---|---|
-| **L1**（Day 8） | §4 Q3 建议的**措辞增强** | 把确定性产出的机械建议 + evidence 渲染成一句人话 | 不选建议（选哪条 100% 由 §4 Q3 映射表决定） | 退回模板原文，广播照发 |
-| **L2**（Day 9） | §4 Q2 的**深挖** | 把「最丑指标 = noise_ratio」深挖到「哪几条条目、谁写坏的」 | 不改指标值、不改最差项判定 | 只输出指标级（= 现 v2.3 行为） |
-| **L3**（Day 10） | §5 weekly 美谕提案的**正文生成** | 撰写 evidence 摘要与提案 body | 不改 `status`（锁 proposed）、不直接改代码 | 退回模板化 body |
+| **L1**（Day 8） | §4 Q3 建议的**措辞增强** | 把确定性产出的机械建议 + evidence 渲染成一句人话 | 不选建议（选哪条 100% 由 §4 Q3 映射表决定） | 抛 `OracleLlmError` → 本轮广播中止（error 痕 + alert + 重试） |
+| **L2**（Day 9） | §4 Q2 的**深挖** | 把「最丑指标 = noise_ratio」深挖到「哪几条条目、谁写坏的」 | 不改指标值、不改最差项判定 | 同上；无 auditIds 时返回 skipped（内容闸门） |
+| **L3**（Day 10） | §5 weekly 美谕提案的**正文生成** | 撰写 evidence 摘要与提案 body | 不改 `status`（锁 proposed）、不直接改代码 | 同上；先完成全部 L3 再写库，失败则零提案落盘 |
 
 **三级的依赖关系**：L2 → L3 有数据依赖（L3 的提案 body 消费 L2 的深挖结果）；L1 完全独立。
 
@@ -554,11 +556,17 @@ const structured = result?.structured;   // ⭐ 不是 result.output（读 outpu
 
 **范式 B —— `agint-dream/lib/consolidation.js` 的 `consolidate`**，两个 killer detail 必须带：
 
-1. **超时双保险** —— `Promise.race([run.result, timeoutGuard])`。只靠 `signal` 不够：provider 不认 signal 时（挂死的 HTTP、卡住的适配器），`await run.result` 会永久 pending，夜间 sweep 直接卡死。
-2. **降级绝不 throw** —— 所有失败路径返回 `{ ok: true, mode: 'heuristic-degraded', reason }`。
-   **这条对 oracle 尤其致命**：§6.1 明写"任一来源失败不阻断广播"。**LLM 挂了，daily 还得照发。**
+1. **超时双保险** —— `Promise.race([activation.result, timeoutGuard])`。只靠 `signal` 不够：provider 不认 signal 时（挂死的 HTTP、卡住的适配器），`await result` 会永久 pending，夜间 sweep 直接卡死。
+2. **无降级：失败必 throw**（v2.5，与 dream 的旧策略相反）——所有失败路径抛 `OracleLlmError`
+   （code=`ORACLE_LLM_UNAVAILABLE`），由 index.js 落 error 痕 + 告警 + 调度重试。
+   **不再有 `{ ok:true, mode:'heuristic-degraded' }`**。老板 2026-10-25 令：神谕层不准 LLM 降级。
 
-**模型选择（K99）**：provider/model 优先级 = 调用方显式传入 → `agentDefaultModel.currentSelection()` → 兜底 `minimax-cn` / `MiniMax-M3`。**不许硬编码模型名。**
+**宿主契约（2026-10-23 根因）**：现宿主只有 `subagents.startActivation({ provider, label, request, signal, delivery })`，
+**没有 `subagents.start`**。旧代码按 `start` 检查方法存在性 ⇒ 恒失败并谎报 `subagents unavailable`
+（25 天未被发现）。新代码优先 `startActivation`，旧宿主保留 `start` 兼容分支；三种病因分开报。
+
+**模型选择（K99）**：provider/model 优先级 = `agentDefaultModel.currentSelection()` → 兜底
+`minimax-cn` / `MiniMax-M3.1-Flash`（当前宿主注册值）。`reasoningEffort` 必须传（MiniMax 缺档位会 400）。
 
 #### 8.1.6 对 §7 性能预算的修订（v2.4.1 按实测校准）
 
@@ -569,57 +577,63 @@ const structured = result?.structured;   // ⭐ 不是 result.output（读 outpu
 |---|---|---|---|
 | LLM token | `0` | daily `≤ 2k` / weekly `≤ 8k` / monthly `≤ 8k` | ⭐ **非 0**：L1 每日触发。~~仅在深挖命中时才花~~ 表述作废 |
 | 单次 broadcast wall clock | ≤ 3 秒 | 模板档 `≤ 3s`；**LLM 档 `≤ 60s`** | ⭐ **L1 为同步 `await`**（`index.js:510`）。已评估：异步会让当天建议行退回模板原文，与「尽量用 LLM」相悖，故维持同步。实测 10.8 / 11.1 / 24.9 / 12.6 秒 |
-| 写入字节 | ≤ 2 KB / broadcast | **不变** | LLM 输出必须裁剪到既有预算内，装不下就退回模板 |
-| 超时 | N/A | L1 / L2 / L3 均 `60_000 ms` | 2026-10-05 由 10s 提到 60s（daily 连续越线降级）；双保险见 8.1.5 |
+| 写入字节 | ≤ 2 KB / broadcast | **不变** | LLM 输出超预算时由 `fitLines` 从尾部截断并标 `…（截断）`；不回落模板 |
+| 超时 | N/A | L1 / L2 / L3 均 `60_000 ms` | 2026-10-05 由 10s 提到 60s；v2.5 增加 `Promise.race`，超时必返回并 dispose（见 8.1.5） |
 
-**新增可观测字段（否则"跑过但没产出"和"根本没跑"在生产上无法区分）**：
-
-```
-oracle.daily / weekly / monthly payload 新增：
-  mode: 'template' | 'llm' | 'heuristic-degraded'
-```
-
-这是本仓库 K114 的直接教训：`agint-dream` 的 LLM 整合上线 20 多天一直在走降级，**日志与事件上完全看不出来**（每次都记"跑了、没报错"）。
-
-#### 8.1.7 kill-switch（K51 四件套）
+**可观测字段（否则"跑过但没产出"和"根本没跑"在生产上无法区分）**：
 
 ```
-AGINT_AESTHETIC_ORACLE_LLM=off   → 整体回落 v2.3 模板化输出（三级同时关）
-AGINT_AESTHETIC_ORACLE_LLM=l1    → 只开 L1（措辞），L2/L3 关
-AGINT_AESTHETIC_ORACLE_LLM=all   → 三级全开
+oracle.daily / weekly / monthly payload：
+  mode: 'template' | 'llm'
 ```
 
-出厂即开 **`all`（三级全开）** · 降级回落 · 审计出口（`mode` 字段）· 一键可关。
+- `template` = 本轮没有需要 LLM 的输出（内容闸门全部命中）。
+- `llm` = L1/L2/L3 至少一级成功。
+- **不再有 `heuristic-degraded`**：LLM 失败会中止广播，落 `oracle_broadcasts.outcome=error`。
 
-**参照 K51：kill-switch ≠ 默认关。** 老板 2026-09-27 拍板：**默认拉满**；
-2026-10-13 追加拍板：**尽量用 LLM**（表述见 §8.1 开头）。
-但拉满的前提是三级**各自独立可关**——任一级出问题可单独降级，不必整档退出：
+这是本仓库 K114 的直接教训：`agint-dream` 的 LLM 整合上线 20 多天一直在走降级，**日志与事件上完全看不出来**（每次都记"跑了、没报错"）。2026-10-25 的修法更进一步：**降级本身被删掉了**。
+
+#### 8.1.7 kill-switch（v2.5：只剩整插件总闸）
 
 ```
-AGINT_AESTHETIC_ORACLE_LLM=off    → 整体回落 v2.3 模板化输出（三级同时关，秒级可逆）
-AGINT_AESTHETIC_ORACLE_LLM=l1     → 只开 L1（出问题时的最小降级位）
-AGINT_AESTHETIC_ORACLE_LLM=l1l2   → 开 L1+L2（关 L3 提案生成）
-AGINT_AESTHETIC_ORACLE_LLM=all    → 三级全开（⭐ 默认）
+config enabled:false           → 不 provide 服务 ⇒ 3 个 oracle cron job soft-skip
+env AGINT_AESTHETIC_ORACLE=off → 同上（秒级可逆）
 ```
 
-**默认拉满的风险由三道防线兜住**（不靠"保守默认"兜）：
-1. **§6.1 不阻断**：任一级 LLM 失败 → 该级降级，广播照发（AC-17 验证）
-2. **AC-18 数字断言**：L1 措辞里的数字/id 必须逐字节来自输入，幻觉数字过不了单测
-3. **8.1.3.1 输入契约**：L2 不送 entry 正文，隐私面不随"拉满"扩大
-4. **`mode` 字段**：任一级走了降级，事件里看得见（K114 教训）
+**`AGINT_AESTHETIC_ORACLE_LLM` 已删除**（v2.5）。老板 2026-10-25 拍板：不准 LLM 降级，
+因此不存在 off / l1 / l1l2 分档。关掉 LLM 输出层 = 关掉整个神谕层，不存在「只发模板」的中间态。
 
-#### 8.1.8 验收（AC-16 ~ AC-20，追加）
+**无降级的风险由四道防线兜住**（不靠"保守默认"兜）：
+1. **失败可见**：L1/L2/L3 失败 → `outcome=error` + `oracle.alert` + cron lastError + 调度重试；
+   连续 3 次调度失败 → 沉默 + 24h 告警（§6.2）。
+2. **AC-18 数字断言**：L1 措辞里的数字/id 必须逐字节来自输入，幻觉数字过不了单测。
+3. **8.1.3.1 输入契约**：L2 不送 entry 正文，隐私面不随"全开"扩大。
+4. **`mode` 字段**：成功广播仍可区分 `template`（内容闸门）与 `llm`（K114 教训）。
 
-- [ ] **AC-16**：`AGINT_AESTHETIC_ORACLE_LLM=off` 时，daily 广播输出与 v2.3 模板**逐字节一致**（关闭态回归）
-- [ ] **AC-17**：LLM provider 不可用（mock `spawnLlm` 返回 `{ok:false}`）时，daily 广播**照常发出**且 `mode='heuristic-degraded'`（§6.1 原则验证）
+#### 8.1.8 验收（AC-16 ~ AC-24，v2.5 改写）
+
+- [x] ~~**AC-16**：`AGINT_AESTHETIC_ORACLE_LLM=off` 时输出与模板逐字节一致~~ **废止**（分档开关已删）
+- [ ] **AC-17（v2.5 改写）**：LLM 通路不可用（agents/subagents 缺席、方法缺失、provider 未注册、
+  超时、结构化输出缺失）时，daily **不发布**；落 `oracle_broadcasts.outcome=error`
+  （`detail=llm-unavailable: …`）+ 发一次 `oracle.alert`（调度重试期只在末次发）+ 抛错。
 - [ ] **AC-18**：L1 措辞输出中，数字与 id **逐字节来自输入结构**（单元测试断言：正则提取数字 → 与输入 diff = 0）
 - [ ] **AC-18b**：L2 prompt 中出现的 memory 片段 ≤ 80 字符，且**不含 `content` 全文**（隐私边界断言，见 8.1.3.1）
 - [ ] **AC-19**：weekly LLM 提案经 `agint.evolve.propose()` 写入后，`status === 'proposed'` 且被 `agint-evolution-driver` 正常消费（端到端验证进料）
-- [ ] **AC-20**：`AGINT_AESTHETIC_ORACLE_LLM=l1l2` 时，L1/L2 走 LLM 而 L3 走模板（分级开关独立性验证）
-- [ ] **AC-21**（v2.4.1 新增）：生产存储 `oracle_broadcasts` 中 `mode='llm'` 占比 ≥ 80%（「尽量用 LLM」的量化验证；`mode` 字段已实现，见 §8.1.6 可观测字段）
-- [ ] **AC-22**（v2.4.1 新增）：daily 广播在 LLM 档下 wall clock ≤ 60 秒；`mode` 由 `llm` 回落为 `heuristic-degraded` 时，广播仍发出且行数/字节不变（同步阻塞不阻断广播的回归验证）
+- [ ] **AC-20（v2.5 改写）**：宿主只有 `startActivation` 时，L1/L2/L3 全部走通；旧宿主只有 `start()` 时
+  走兼容分支。报错文案必须区分 agents / subagents / method / provider 四种病因。
+- [ ] **AC-21**（v2.4.1 新增，v2.5 校准口径）：生产存储 `oracle_broadcasts` 成功行中
+  `mode='llm'` 占比 ≥ 80%（失败轮以 `outcome=error` 单列，不再稀释成「降级成功」）
+- [ ] **AC-22（v2.5 改写）**：daily 广播在 LLM 档下 wall clock ≤ 60 秒；LLM 失败时**不发布**
+  （不再验证「降级照发」）。超时路径必须 dispose 且及时返回。
+- [ ] **AC-23（v2.5 新增）**：weekly 任一 L3 失败 → 整轮抛错，`evolve.propose()` 调用数为 **0**
+  （先完成全部 L3 再写库）。
+- [ ] **AC-24（v2.5 新增）**：metrics summary 挂掉、走 `lastGood` stale 缓存时，判词仍由 L1/L2/L3
+  生成；`mode=llm`（有可润色内容时），不得因缓存回退退回模板。
 
-#### 8.1.9 「尽量用 LLM」的边界（2026-10-13 老板决策留痕）
+#### 8.1.9 「尽量用 LLM」的边界（2026-10-13 决策留痕；2026-10-25 加严后仍适用）
+
+> 2026-10-25「不准 LLM 降级」改变的是**失败处理**，不是**接入面**：
+> L1 仍全档、L2/L3 仍只挂 weekly，内容闸门仍然生效。下面三处「未扩大」维持原判。
 
 老板拍板「尽量用 LLM」时，本方案**未**扩大的三处，理由存档（后续要扩需另行拍板）：
 
@@ -709,6 +723,7 @@ AGINT_AESTHETIC_ORACLE_LLM=all    → 三级全开（⭐ 默认）
 | **架构**   | v2.2 直连 8 API = 第三份重复采集                                         | **方案 C**：原子归 metrics（Day 0），神谕层薄消费                 | §2 / §3.0 / §8 |
 | **新增**   | 评审 v2.3 后老板提问"引入 LLM 接入点放哪"                                     | **§8.1 LLM 增强档（默认启用）**：三级递进（Q3 措辞 / Q2 深挖 / weekly 正文），评分链路永久零 LLM；含 §7 预算修订 + §9.5 红线 + AC-16~19 | §8.1 / §1.2 / §2 / §7 / §9.5 |
 | **v2.4.1** | 2026-10-13：老板拍板「尽量用 LLM」，但 §7 预算与实现脱节（wall / token / 同步性三处） | §8.1 由「可选增量」改**默认启用、尽量使用**；§7 按生产实测重写（承认 L1 同步阻塞 ≤60s、承认每日有 token）；新增 §8.1.9 边界留痕 + AC-21/22 | §7 / §8.1 / §8.1.6 / §8.1.9 |
+| **v2.5** | 2026-10-25：老板拍板「不准 LLM 降级，都要用 LLM」；2026-10-23 根因确认 `subagents.start` 契约漂移致 LLM 档 0% | 接 `startActivation`；删分档开关与 heuristic-degraded；LLM 失败中止广播 + error/alert/重试；stale 缓存也走 LLM；L3 先润色后写库；AC-16 废止，AC-17/20/22 改写，AC-23/24 新增 | §8.1 / §8.1.5 / §8.1.6 / §8.1.7 / §8.1.8 / §7.3 |
 
 ## 附录 B：v2.3 → v3.0 演进路径（保留 v2.2 骨架，加一条）
 
@@ -745,6 +760,7 @@ AGINT_AESTHETIC_ORACLE_LLM=all    → 三级全开（⭐ 默认）
 - v2.3 — 2026-09-27 语义修复 + 方案 C 架构落定（老板拍板："先修语义，再落方案 C 架构"）
 - **v2.4 — 2026-09-27 LLM 增强档落定**（老板拍板：① 升 v2.4　② 隐私边界按 8.1.3.1 契约　③ 默认拉满 `all`；前提：Day 0-7 全部验收通过）
 - **v2.4.1 — 2026-10-13 表述与预算校准**（老板拍板「尽量用 LLM」；§7 按生产实测重写，§8.1 升为默认启用；新增 §8.1.9 边界 + AC-21/22；无行为变更）
+- **v2.5 — 2026-10-25 无 LLM 降级**（老板拍板「不准 LLM 降级，都要用 LLM」；修复 `startActivation` 契约；删 off/l1/l1l2 与 heuristic-degraded；LLM 失败中止广播；stale 缓存也走 LLM；L3 先润色后写库；AC-16 废止，AC-17/20/22 改写，AC-23/24 新增）
 
 ---
 
