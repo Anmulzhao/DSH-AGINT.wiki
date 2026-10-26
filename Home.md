@@ -6,14 +6,14 @@ AGINT = **AGI INTelligence**。把 dsh 当作 runtime，在它之上构建一套
 
 **仓库**：GitHub [Anmulzhao/DSH-AGINT](https://github.com/Anmulzhao/DSH-AGINT) ｜ 文档站位于本 Wiki。
 
-**当前状态**：**v0.13.0 已发（2026-10-24）** —— 能力边界契约 + 会话真相源统一 + 家族面板提案台。当前 **40 个 Cordis 插件 / 36 条挂载声明 / 25 条 preset 工具行 / 27 个 cron job** 就位（权威判据 = `node bin/verify-manifests.mjs`：扫 43 个插件目录（含 3 个嵌套）· `cordis.patch.yml` **36 条声明 → 已挂载 36 / 未挂载 7 · 其中嵌套 3** · ERROR 0 / WARN 0）。
+**当前状态**：**v0.14.0 已发（2026-10-26）** —— 子 preset 拆仓 + LLM 无降级 + Frozen 首期收口 + 接线清零。当前 **40 个 Cordis 插件 / 36 条挂载声明 / 25 条 preset 工具行 / 27 个 cron job** 就位（权威判据 = `node bin/verify-manifests.mjs`：扫 **44** 个插件目录（含 3 个嵌套 + 1 个空壳 `agint-quality-contract`；旧记 43 是查 H 扫描盲区修好前的漏计）· `cordis.patch.yml` **36 条声明 → 已挂载 36 / 未挂载 8 · 其中嵌套 3** · ERROR 0 / WARN 0）。
 
 近三个版本的主线：
+- **v0.14.0**（2026-10-26，29 提交）—— **BREAKING：三个子 preset 迁出本仓**（blockchain / investor / ops → `agint-presets` 私有仓，本仓只留母 preset `agint`）+ **LLM 四插件无降级**（删 heuristic-degraded 回退，失败即中止 / 零提升 / 抛错 / 判人工）+ **Frozen 首期收口**（10 名额，新编占比 60.0% 余量 0 ⇒ 热备槽位）+ **事件总线查 E' 上线并清零**（`rules.changed` 补订阅，wiki / quality-contract / abtest 补发布）+ preset 工具行锚 bundle 主挂载源。
 - **v0.13.0**（2026-10-24，102 提交）—— 能力边界契约（`docs/capability-boundary.md` + `check-boundary` 门禁）+ 会话真相源统一（新增 `agint-session-source`，改消费上游 `sessionQuery`）+ 家族面板 0.5.0「提案台」+ 神谕 0.6.1 闭环 + 安装器 `--profile` 参数化 + patch YAML 预检门禁。
 - **v0.12.0**（2026-10-07，21 提交）—— 三轮全仓审查收口（门禁 fail-closed）+ 重启链路五连修 + `cordis.patch.yml` preset include 路径修正（4 个 preset 此前永不注册）+ `agint-input-gateway` 0.1.4 即投改造。
-- **v0.11.0**（2026-10-05，24 提交）—— `agint-restart` 0.9.0 浏览器半区手动控制面 + `agint-event-bus` 落 `deliveries` 列使投递数跨重启可查 + 接线契约收口。
 
-⚠️ **v0.13.0 的部署边界**：本批以仓库发版为准。其他机器须跑 `install.sh` + 重启，部署位才生效；本机已于 2026-10-24 同步部署位并重启。v0.11.0 的「restart lib 未同步」旧判断已订正，见 [架构](./架构) 的 2026-10-05 口径订正。[路线图](./路线图) ｜ [变更日志](./变更日志) ｜ [安装与使用](./安装与使用) ｜ [与 dsh 的关系](./与dsh的关系) ｜ [待做清单](./AGINT-路线图待做清单-20261003)
+⚠️ **v0.14.0 的部署边界**：本批以仓库发版为准，**本机部署位尚未重装**。两件必须做的事：① 跑 `install.sh` + 重启（preset 工具行锚定 `../../.agint-bundle/plugins/` 这处改动，不重装就不落地，装过第二端后旧路径会全部指空）；② 三个子 preset 已不在本仓，需另装 `agint-presets` 私有仓才会回到 UI。v0.11.0 的「restart lib 未同步」旧判断已订正，见 [架构](./架构) 的 2026-10-05 口径订正。[路线图](./路线图) ｜ [变更日志](./变更日志) ｜ [安装与使用](./安装与使用) ｜ [与 dsh 的关系](./与dsh的关系) ｜ [待做清单](./AGINT-路线图待做清单-20261003)
 
 > 🧭 **为什么公开这些？** 这个 Wiki 不只是「文档站」。AGINT 的进化，不在于只公开**结论**，而在于公开**我们怎么走到的**——研究过程、设计取舍、复盘教训。把研究过程摊开，让它能被外部审视、被质疑、被迭代，**这本身就是一种自进化**：持续接受外部反馈，持续改进自身。所以这里既收录框架本体，也收录研究文档与复盘档案。
 

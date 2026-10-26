@@ -39,7 +39,7 @@ dsh 改名或弃用这些包名时，**AGINT 必须跟着改** —— `node bin/
 
 ### 3. Cordis 协议
 
-36 条挂载声明对应的插件都是 Cordis Plugins（截至 v0.13.0，`verify-manifests` 实测；插件目录 40 个，含 3 个嵌套单元），遵循：
+36 条挂载声明对应的插件都是 Cordis Plugins（截至 v0.14.0，`verify-manifests` 实测；插件目录 41 个，含 3 个嵌套单元），遵循：
 - `apply(ctx)` 注入 Service
 - `inject: ['service-name']` 声明硬依赖
 - `ctx.effect()` / `ctx.on()` / `ctx.setTimeout()`（用 disposer 包副作用）
@@ -54,7 +54,7 @@ model 面的工具通过在 preset 里写 `id: agint-*-tools` + `name: ../../plu
 
 v0.13.0 新增 `agint-verify-tools`：把 `cron_list` / `cron_run_now` / `cron_health` 与 `selfModel_snapshot` / `update` / `calibrate` / `stats` / `inspectSummary` 共 8 个验证入口注册为**全局工具**。任何 preset 的会话都能直接触发 cron job、刷新能力画像，不必等一个 cron 周期。
 
-⚠️ 工具行的相对路径走的是**老路径口径**（指向兼容镜像位 `profiles/<profile>/plugins/`），而服务插件已从 bundle 位加载 —— 所以 `install.sh` 对两个位置**双目标同步**，`bin/check-wiring.mjs` 的**查 E** 专守这份一致性：两份分叉就是两个模块实例、模块级状态不共享，**且不报错**。
+✅ **v0.14.0 起工具行改锚 bundle 主挂载源** `../../.agint-bundle/plugins/`，与「preset 文件全局只有一份、被所有 profile 共用」这个事实对齐。此前按 `--profile` 写成 `profiles/<名>/plugins/`，装第二个 profile 就会把先前那端的 25 行**全部指空，且一行报错都没有**（表现为「模型莫名其妙没了记忆 / wiki / cron 工具」）。老路径 `profiles/<profile>/plugins/` 现在只是兼容镜像位（安装器注释里写明），`install.sh` 仍对两个位置双目标同步，`bin/check-wiring.mjs` 的**查 E** 继续专守两份一致性：分叉就是两个模块实例、模块级状态不共享。
 
 ### 5. Storage 域
 
