@@ -39,7 +39,7 @@ dsh 改名或弃用这些包名时，**AGINT 必须跟着改** —— `node bin/
 
 ### 3. Cordis 协议
 
-36 条挂载声明对应的插件都是 Cordis Plugins（截至 v0.15.0，`verify-manifests` 实测；插件目录 41 个，含 3 个嵌套单元），遵循：
+39 条挂载声明对应的插件都是 Cordis Plugins（2026-11-08 复核，`verify-manifests` 实测；扫描 47 个插件目录，含 3 个嵌套单元），遵循：
 - `apply(ctx)` 注入 Service
 - `inject: ['service-name']` 声明硬依赖
 - `ctx.effect()` / `ctx.on()` / `ctx.setTimeout()`（用 disposer 包副作用）
@@ -150,7 +150,7 @@ cp -a ~/.dsh ~/.dsh.bak-$(date +%s)
 npm install -g @deepseek-ai/dsh@<精确版本>
 
 # 3. 真机冒烟
-dsh --profile <profile> --dump-config   # 36 条挂载声明与 25 条 preset 工具行都加载、零警告
+dsh --profile <profile> --dump-config   # 39 条挂载声明与 25 条 preset 工具行都加载、零警告
 dsh --profile <profile> "..."           # 或 headless 跑一轮
 
 # 4. 接线与清单门禁（静态 + 运行时证据）
