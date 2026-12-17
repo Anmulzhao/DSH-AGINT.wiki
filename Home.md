@@ -13,7 +13,7 @@ AGINT = **AGI INTelligence**。把 dsh 当作 runtime，在它之上构建一套
 - **v0.33.0**（2026-12-11）—— 撤除 4 个被宿主覆盖 / 自重复 / 运维层取代的插件；工具面静态减法（restrict gate）；`redeploy` 重启改由 systemd 托管，不再自 spawn 抢端口；宿主 `claudeCodeMods` 适配（turn.complete hook / band / event-bus / D-QAF 双数据源）；新增 `host-gap-probe` 与 `tool-call-provenance`。
 - **v0.32.0**（2026-12-04）—— OV 1.0.1 适配（`agint-ov-strategy` 0.2.0 BREAKING）；事件快路径通电 + fail-closed 配置门禁；规则体检器接 cron（job 29 → 30）。
 
-✅ **v0.14.0 的部署边界已收口（2026-10-27）**：本机部署位已重装并重启（`install/redeploy.sh` 全绿：install exit 0 / 端口 19s 就绪 / 27 cron job / 无 `skipping profile bundle`），preset 工具行锚定这处改动随之落地，`check-wiring` 复跑显示**零漂移**。**仍待做**：三个子 preset 已不在本仓，需另装 `agint-presets` 私有仓才会回到 UI。v0.11.0 的「restart lib 未同步」旧判断已订正，见 [架构](./架构) 的 2026-10-05 口径订正。[路线图](./路线图) ｜ [变更日志](./变更日志) ｜ [安装与使用](./安装与使用) ｜ [与 dsh 的关系](./与dsh的关系) ｜ [待做清单](./AGINT-路线图待做清单-20261003)
+✅ **v0.14.0 的部署边界已收口（2026-10-27）**：本机部署位已重装并重启（`install/redeploy.sh` 全绿：install exit 0 / 端口 19s 就绪 / 27 cron job / 无 `skipping profile bundle`），preset 工具行锚定这处改动随之落地，`check-wiring` 复跑显示**零漂移**。**仍待做**：三个子 preset 已不在本仓，需另装 `agint-presets` 私有仓才会回到 UI。v0.11.0 的「restart lib 未同步」旧判断已订正，见 [架构](./架构) 的 2026-10-05 口径订正。[路线图](./路线图) ｜ [路线图（已完成）](./路线图-已完成) ｜ [变更日志](./变更日志) ｜ [安装与使用](./安装与使用) ｜ [与 dsh 的关系](./与dsh的关系)
 
 > 🧭 **为什么公开这些？** 这个 Wiki 不只是「文档站」。AGINT 的进化，不在于只公开**结论**，而在于公开**我们怎么走到的**——研究过程、设计取舍、复盘教训。把研究过程摊开，让它能被外部审视、被质疑、被迭代，**这本身就是一种自进化**：持续接受外部反馈，持续改进自身。所以这里既收录框架本体，也收录研究文档与复盘档案。
 
@@ -68,12 +68,13 @@ AGINT = **AGI INTelligence**。把 dsh 当作 runtime，在它之上构建一套
   - [复盘档案](./复盘档案)
 - **路线 / docs**
   - [路线图](./路线图)
-  - [路线图 · 已完成阶段归档](./路线图-已完成)
-  - [路线图待做清单（建账 10-03 · 10-05 复核）](./AGINT-路线图待做清单-20261003)
+  - [路线图（已完成）](./路线图-已完成)
   - [变更日志](./变更日志)
   - [docs 归档](./docs-归档)
+- **归档**
+  - [归档-路线图-20261003-待做清单](./归档-路线图-20261003-待做清单)
+  - [归档-路线图-20261019-修订版](./归档-路线图-20261019-修订版)
 - **设计方案**
-  - [下一阶段优化路线图（修订版）](./DSH-AGINT%20下一阶段优化路线图（修订版）)
   - [Phase-0 验证体系形式化与补强](./Phase-0%20验证体系形式化与补强%20设计方案)
   - [Phase-1 Evidence-Based Evolution](./Phase-1%20Evidence-Based%20Evolution%20设计方案)
   - [Phase-2 Adaptive Evolution Engine](./Phase-2%20Adaptive%20Evolution%20Engine%20设计方案)
